@@ -1,0 +1,415 @@
+import * as ExpoLinking from 'expo-linking';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Redirect, useRouter } from 'expo-router';
+import {
+  AppState,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Check, ShieldCheck, Sparkles, X } from 'lucide-react-native';
+
+import {
+  confirmCheckoutSessionApi,
+  createCheckoutSessionApi,
+} from '@/api/client';
+import { AppText, Button, Surface, Wordmark } from '@/components';
+import { NoodleBadge } from '@/illustrations';
+import { useAuthStore } from '@/store/authStore';
+import { useProgressStore } from '@/store/progressStore';
+import { colors, layout, radius, spacing } from '@/theme';
+
+const BENEFITS = [
+  'Unlock Stages 4+ and unlimited daily workouts right now',
+  'Every new reasoning exercise & AI-era challenge we ever ship',
+  'One-time payment — zero subscriptions or surprise renewals',
+];
+
+export default function PaywallScreen() {
+  const router = useRouter();
+  const token = useAuthStore((s) => s.token);
+  const user = useAuthStore((s) => s.user);
+  const markLifetimePro = useAuthStore((s) => s.markLifetimePro);
+
+  const timeline = useProgressStore((s) => s.timeline);
+  const loadTimeline = useProgressStore((s) => s.loadTimeline);
+
+  const [pendingSessionId, setPendingSessionId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [unlocked, setUnlocked] = useState(
+    Boolean(user?.is_lifetime_pro || timeline?.is_lifetime_pro)
+  );
+  const [error, setError] = useState<string | null>(null);
+
+  const verifyPendingSession = useCallback(
+    async (sessionId: string) => {
+      if (!token) return;
+      setVerifying(true);
+      setError(null);
+      try {
+        const res = await confirmCheckoutSessionApi(token, sessionId);
+        if (res.is_lifetime_pro) {
+          markLifetimePro();
+          await loadTimeline();
+          setUnlocked(true);
+          setPendingSessionId(null);
+        } else {
+          setError(
+            'Payment not confirmed yet. Complete checkout in Stripe, then tap verify.'
+          );
+        }
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : 'Could not verify payment'
+        );
+      } finally {
+        setVerifying(false);
+      }
+    },
+    [token, markLifetimePro, loadTimeline]
+  );
+
+  // Auto-verify as soon as the user returns from Stripe Checkout to the app
+  useEffect(() => {
+    if (!pendingSessionId || unlocked) return;
+
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void verifyPendingSession(pendingSessionId);
+      }
+    });
+
+    return () => sub.remove();
+  }, [pendingSessionId, unlocked, verifyPendingSession]);
+
+  if (!user || !token) {
+    return <Redirect href="/" />;
+  }
+
+  const gainPct = timeline?.mental_power_gain_pct ?? 24;
+  const completedCount = timeline?.completed_stages_count ?? 0;
+
+  const handleStartCheckout = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const returnUrl = ExpoLinking.createURL('/paywall');
+      const session = await createCheckoutSessionApi(token, returnUrl);
+      setPendingSessionId(session.session_id);
+      await Linking.openURL(session.checkout_url);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Failed to start Stripe Checkout'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (unlocked) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <ScrollView
+          contentContainerStyle={styles.container}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.topRow}>
+            <Wordmark size="standard" />
+            <View style={styles.proPill}>
+              <AppText variant="label" tone="inverse">
+                LIFETIME PRO
+              </AppText>
+            </View>
+          </View>
+
+          <View style={styles.unlockedBody}>
+            <NoodleBadge size={104} />
+            <AppText variant="label" tone="success">
+              UNLOCKED FOR LIFE
+            </AppText>
+            <AppText variant="heroHeading">Welcome to Lifetime Pro.</AppText>
+            <AppText variant="body" tone="secondary">
+              Stages 4+ and every future rewire. workout are now unlocked on{' '}
+              {user.email}. Keep your daily streak alive.
+            </AppText>
+          </View>
+
+          <View style={styles.footer}>
+            <Button
+              label="Continue to my path →"
+              onPress={() => router.replace('/(main)/home')}
+            />
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Top Bar */}
+        <View style={styles.topRow}>
+          <Wordmark size="standard" />
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Close paywall"
+            style={styles.closeBtn}
+          >
+            <X size={20} color={colors.text.secondary} strokeWidth={2.2} />
+          </Pressable>
+        </View>
+
+        {/* Endowed Progress + Noodle */}
+        <View style={styles.heroBlock}>
+          <View style={styles.noodleRow}>
+            <NoodleBadge size={76} />
+            <View style={styles.flex}>
+              <AppText variant="label" tone="cobalt">
+                {completedCount >= 3
+                  ? `YOU’RE ALREADY +${gainPct}% SHARPER`
+                  : 'LIFETIME UNLOCK'}
+              </AppText>
+              <AppText variant="pageHeading">
+                Pay once. Think for life.
+              </AppText>
+            </View>
+          </View>
+          <AppText variant="body" tone="secondary">
+            {completedCount >= 3
+              ? 'You proved you can think independently across 3 stages. Don’t let that momentum fade back into AI autopilot.'
+              : 'Break AI autopilot permanently with calm, escalating daily reasoning workouts.'}
+          </AppText>
+        </View>
+
+        {/* Habit-Frequency Contrast Card */}
+        <Surface tone="stone" style={styles.contrastCard}>
+          <AppText variant="label" tone="secondary">
+            WHY DAILY PRACTICE MATTERS
+          </AppText>
+          <View style={styles.contrastGrid}>
+            <View style={styles.contrastCol}>
+              <AppText variant="caption" tone="muted">
+                FREE PLAN
+              </AppText>
+              <AppText variant="cardHeading">2 / week</AppText>
+              <AppText variant="supporting" tone="secondary">
+                Only maintains
+              </AppText>
+            </View>
+            <View style={styles.contrastDivider} />
+            <View style={styles.contrastCol}>
+              <AppText variant="caption" tone="cobalt">
+                LIFETIME PRO
+              </AppText>
+              <AppText variant="cardHeading" tone="cobalt">
+                1 / day
+              </AppText>
+              <AppText variant="supporting" tone="primary">
+                Rewires your mind
+              </AppText>
+            </View>
+          </View>
+        </Surface>
+
+        {/* Value Stack + Price Anchor */}
+        <Surface tone="surface" style={styles.offerCard}>
+          <View style={styles.priceHeader}>
+            <View style={styles.noSubBadge}>
+              <Sparkles size={13} color={colors.brand.ink} strokeWidth={2.2} />
+              <AppText variant="label" tone="primary">
+                NO SUBSCRIPTION · ONE-TIME
+              </AppText>
+            </View>
+            <View style={styles.priceValueRow}>
+              <AppText variant="stat">$29</AppText>
+              <AppText variant="supporting" tone="muted">
+                USD · forever
+              </AppText>
+            </View>
+          </View>
+
+          <View style={styles.benefitsList}>
+            {BENEFITS.map((item) => (
+              <View key={item} style={styles.benefitRow}>
+                <View style={styles.checkBadge}>
+                  <Check size={14} color={colors.text.inverse} strokeWidth={2.8} />
+                </View>
+                <AppText variant="supporting" tone="primary" style={styles.flex}>
+                  {item}
+                </AppText>
+              </View>
+            ))}
+          </View>
+        </Surface>
+
+        {/* Pending Stripe Checkout Verification Card */}
+        {pendingSessionId ? (
+          <Surface tone="surface" style={styles.pendingCard}>
+            <AppText variant="label" tone="cobalt">
+              STRIPE CHECKOUT OPENED (TEST MODE)
+            </AppText>
+            <AppText variant="supporting" tone="secondary">
+              Use test card 4242 4242 4242 4242 (any future expiry & CVC). Once
+              paid, tap below to unlock Stages 4+ immediately.
+            </AppText>
+            <Button
+              label="I’ve completed payment — Unlock now"
+              onPress={() => void verifyPendingSession(pendingSessionId)}
+              loading={verifying}
+            />
+          </Surface>
+        ) : null}
+
+        {error ? (
+          <AppText variant="caption" tone="error">
+            {error}
+          </AppText>
+        ) : null}
+
+        {/* Primary Checkout CTA */}
+        <View style={styles.footer}>
+          <Button
+            label={
+              pendingSessionId
+                ? 'Re-open Stripe Checkout'
+                : 'Unlock Lifetime Pro — $29'
+            }
+            variant={pendingSessionId ? 'secondary' : 'primary'}
+            onPress={handleStartCheckout}
+            loading={loading}
+          />
+          <View style={styles.trustRow}>
+            <ShieldCheck size={15} color={colors.text.muted} strokeWidth={2} />
+            <AppText variant="caption" tone="muted">
+              Secured by Stripe Checkout (Test Mode) · Instant unlock
+            </AppText>
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.background.primary,
+  },
+  flex: {
+    flex: 1,
+  },
+  container: {
+    flexGrow: 1,
+    paddingHorizontal: layout.screenPaddingX,
+    paddingTop: spacing.base,
+    paddingBottom: spacing['2xl'],
+    justifyContent: 'space-between',
+    gap: spacing.lg,
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  closeBtn: {
+    padding: 6,
+  },
+  proPill: {
+    backgroundColor: colors.brand.cobalt,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radius.full,
+  },
+  heroBlock: {
+    gap: spacing.md,
+  },
+  noodleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.base,
+  },
+  contrastCard: {
+    gap: spacing.md,
+  },
+  contrastGrid: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  contrastCol: {
+    flex: 1,
+    gap: 3,
+  },
+  contrastDivider: {
+    width: 1,
+    height: 54,
+    backgroundColor: colors.border.default,
+    marginHorizontal: spacing.base,
+  },
+  offerCard: {
+    gap: spacing.base,
+  },
+  priceHeader: {
+    gap: spacing.sm,
+  },
+  priceValueRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: spacing.xs,
+  },
+  noSubBadge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.brand.mustard,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radius.full,
+  },
+  benefitsList: {
+    gap: spacing.md,
+  },
+  benefitRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  checkBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: radius.full,
+    backgroundColor: colors.brand.cobalt,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  pendingCard: {
+    gap: spacing.md,
+    borderColor: colors.brand.cobalt,
+    borderWidth: 1.5,
+  },
+  unlockedBody: {
+    gap: spacing.base,
+    marginVertical: spacing.xl,
+  },
+  footer: {
+    gap: spacing.sm,
+    paddingTop: spacing.xs,
+  },
+  trustRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+});

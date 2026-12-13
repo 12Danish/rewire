@@ -108,6 +108,17 @@ export interface CompleteStageResponse {
   should_show_paywall: boolean;
 }
 
+export interface CheckoutSessionResponse {
+  session_id: string;
+  checkout_url: string;
+}
+
+export interface BillingStatusResponse {
+  is_lifetime_pro: boolean;
+  payment_status: string | null;
+  amount_cents: number;
+}
+
 export async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
@@ -207,6 +218,44 @@ export function completeStageApi(
       method: 'POST',
       body: JSON.stringify({ score }),
     },
+    token
+  );
+}
+
+export function createCheckoutSessionApi(
+  token: string,
+  returnUrl?: string
+): Promise<CheckoutSessionResponse> {
+  return apiFetch<CheckoutSessionResponse>(
+    '/billing/checkout-session',
+    {
+      method: 'POST',
+      body: JSON.stringify({ return_url: returnUrl ?? null }),
+    },
+    token
+  );
+}
+
+export function confirmCheckoutSessionApi(
+  token: string,
+  sessionId: string
+): Promise<BillingStatusResponse> {
+  return apiFetch<BillingStatusResponse>(
+    '/billing/confirm-session',
+    {
+      method: 'POST',
+      body: JSON.stringify({ session_id: sessionId }),
+    },
+    token
+  );
+}
+
+export function fetchBillingStatusApi(
+  token: string
+): Promise<BillingStatusResponse> {
+  return apiFetch<BillingStatusResponse>(
+    '/billing/status',
+    { method: 'GET' },
     token
   );
 }
