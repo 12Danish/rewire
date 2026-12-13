@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_db
 from app.routers.auth import router as auth_router
+from app.routers.billing import router as billing_router
 from app.routers.onboarding import router as onboarding_router
 from app.routers.progress import router as progress_router
 
@@ -26,6 +27,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(onboarding_router)
 app.include_router(progress_router)
+app.include_router(billing_router)
 
 
 @app.get("/health", tags=["system"])
