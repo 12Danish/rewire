@@ -2,32 +2,70 @@ import React, { useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Check, Flame, X } from 'lucide-react-native';
 
 import { CompleteStageResponse } from '@/api/client';
 import { AppText, Button, ProgressBar, Surface, Wordmark } from '@/components';
+import { EXERCISE_CATALOG } from '@/exercises/catalog';
 import { NoodleBadge } from '@/illustrations';
 import { useProgressStore } from '@/store/progressStore';
 import { colors, layout, radius, spacing } from '@/theme';
 
-export default function ExerciseShellScreen() {
+const PILLAR_COLOR_MAP = {
+  focus: colors.brand.cobalt,
+  logic: colors.brand.mustard,
+  synthesis: colors.brand.vermilion,
+};
+
+export default function ExercisePlayerScreen() {
   const router = useRouter();
   const { stageId } = useLocalSearchParams<{ stageId: string }>();
   const stageNumber = Number(stageId) || 1;
 
-  const timeline = useProgressStore((s) => s.timeline);
+  const exerciseSet = EXERCISE_CATALOG[stageNumber] ?? EXERCISE_CATALOG[1];
   const completeStage = useProgressStore((s) => s.completeStage);
   const loading = useProgressStore((s) => s.loading);
   const error = useProgressStore((s) => s.error);
 
+  const [roundIdx, setRoundIdx] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [correctCount, setCorrectCount] = useState(0);
+  const [combo, setCombo] = useState(0);
   const [result, setResult] = useState<CompleteStageResponse | null>(null);
 
-  const stageMeta = timeline?.stages.find(
-    (s) => s.stage_number === stageNumber
-  );
+  const rounds = exerciseSet.rounds;
+  const currentRound = rounds[roundIdx];
+  const isCorrect = checked && selectedId === currentRound.correctOptionId;
+  const isLastRound = roundIdx === rounds.length - 1;
+  const pillarColor = PILLAR_COLOR_MAP[exerciseSet.pillar];
 
-  const handleFinishStub = async () => {
+  const handleCheck = () => {
+    if (!selectedId || checked) return;
+    const right = selectedId === currentRound.correctOptionId;
+    setChecked(true);
+    if (right) {
+      setCorrectCount((c) => c + 1);
+      setCombo((s) => s + 1);
+    } else {
+      setCombo(0);
+    }
+  };
+
+  const handleNext = async () => {
+    if (!isLastRound) {
+      setRoundIdx((i) => i + 1);
+      setSelectedId(null);
+      setChecked(false);
+      return;
+    }
+
+    const finalScore = Math.max(
+      50,
+      Math.round((correctCount / rounds.length) * 100)
+    );
     try {
-      const completion = await completeStage(stageNumber, 92);
+      const completion = await completeStage(stageNumber, finalScore);
       setResult(completion);
     } catch {
       // error stored in progressStore
@@ -43,17 +81,19 @@ export default function ExerciseShellScreen() {
         >
           <View style={styles.topRow}>
             <Wordmark size="standard" />
-            <AppText variant="label" tone="success">
-              STAGE {stageNumber} COMPLETE
-            </AppText>
+            <View style={styles.completePill}>
+              <AppText variant="label" tone="inverse">
+                STAGE {stageNumber} COMPLETE
+              </AppText>
+            </View>
           </View>
 
           <View style={styles.victoryBody}>
-            <NoodleBadge size={96} />
-            <AppText variant="pageHeading">Brain cells fired up.</AppText>
+            <NoodleBadge size={100} />
+            <AppText variant="pageHeading">Independent thinking, unlocked.</AppText>
             <AppText variant="body" tone="secondary">
-              You completed Stage {stageNumber} and earned +{result.points_earned}{' '}
-              Clarity Points.
+              You scored {result.score}% on {exerciseSet.title} ({correctCount}/
+              {rounds.length} sharp calls).
             </AppText>
 
             <Surface tone="surface" style={styles.resultCard}>
@@ -72,7 +112,7 @@ export default function ExerciseShellScreen() {
                     {result.clarity_score}%
                   </AppText>
                   <AppText variant="caption" tone="muted">
-                    Clarity Score (+{result.mental_power_gain_pct}%)
+                    Clarity (+{result.mental_power_gain_pct}%)
                   </AppText>
                 </View>
               </View>
@@ -126,58 +166,190 @@ export default function ExerciseShellScreen() {
         contentContainerStyle={styles.container}
         showsVerticalScrollIndicator={false}
       >
+        {/* Top Progress Header */}
         <View style={styles.topSection}>
           <View style={styles.topRow}>
-            <Pressable onPress={() => router.back()} hitSlop={12}>
-              <AppText variant="caption" tone="secondary">
-                ← Exit
-              </AppText>
+            <Pressable
+              onPress={() => router.back()}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel="Exit workout"
+            >
+              <X size={22} color={colors.text.secondary} strokeWidth={2.2} />
             </Pressable>
-            <AppText variant="label" tone="cobalt">
-              STAGE {stageNumber}
-            </AppText>
+            <ProgressBar
+              progress={(roundIdx + (checked ? 1 : 0.35)) / rounds.length}
+              height={8}
+              style={styles.flex}
+            />
+            {combo >= 2 ? (
+              <View style={styles.comboChip}>
+                <Flame size={14} color={colors.brand.vermilion} strokeWidth={2.4} />
+                <AppText variant="label" tone="primary">
+                  {combo}x
+                </AppText>
+              </View>
+            ) : (
+              <AppText variant="caption" tone="muted">
+                {roundIdx + 1}/{rounds.length}
+              </AppText>
+            )}
           </View>
-          <ProgressBar progress={0.5} height={6} />
+          <AppText variant="label" style={{ color: pillarColor }}>
+            STAGE {stageNumber} · {exerciseSet.pillarLabel}
+          </AppText>
         </View>
 
-        <View style={styles.workoutBody}>
-          <View style={styles.badgePill}>
-            <AppText variant="label" tone="primary">
-              {stageMeta?.duration_label ?? '3 min'} · +
-              {stageMeta?.xp_reward ?? 150} XP
+        {/* Noodle Coach Speech Row (inspired by reference exercise header) */}
+        <View style={styles.noodleCoachRow}>
+          <NoodleBadge size={62} />
+          <View style={styles.speechBubble}>
+            <AppText variant="supporting" tone="primary">
+              {checked
+                ? isCorrect
+                  ? 'Sharp catch! That’s independent thinking.'
+                  : 'Good try — spot the pattern below.'
+                : currentRound.noodlePrompt}
             </AppText>
           </View>
-          <AppText variant="pageHeading">
-            {stageMeta?.title ?? `Stage ${stageNumber} Workout`}
-          </AppText>
-          <AppText variant="body" tone="secondary">
-            {stageMeta?.subtitle ??
-              'Interactive cognitive challenge runner ready for Phase 5 exercises.'}
-          </AppText>
+        </View>
 
-          <Surface tone="surface" style={styles.shellNote}>
-            <AppText variant="label" tone="muted">
-              PHASE 3 EXERCISE SHELL
-            </AppText>
-            <AppText variant="body" tone="secondary">
-              This runner is wired directly to FastAPI & PostgreSQL. Tap below
-              to simulate completing Stage {stageNumber} and watch your Clarity
-              Score, XP, and Timeline progress update live.
-            </AppText>
-          </Surface>
+        {/* Scenario Card */}
+        <Surface tone="stone" style={styles.scenarioCard}>
+          <AppText variant="label" tone="secondary">
+            {currentRound.scenarioTitle.toUpperCase()}
+          </AppText>
+          <AppText variant="body" tone="primary">
+            {currentRound.scenarioBody}
+          </AppText>
+        </Surface>
+
+        {/* Question + Interactive Options */}
+        <View style={styles.questionBlock}>
+          <AppText variant="exerciseQuestion">{currentRound.question}</AppText>
+
+          <View style={styles.optionsList}>
+            {currentRound.options.map((opt) => {
+              const isSelected = selectedId === opt.id;
+              const isOptionCorrect = opt.id === currentRound.correctOptionId;
+
+              let cardBorder: string = colors.border.default;
+              let cardBg: string = colors.background.surface;
+
+              if (checked) {
+                if (isOptionCorrect) {
+                  cardBorder = colors.feedback.success;
+                  cardBg = '#E9F4EE';
+                } else if (isSelected && !isOptionCorrect) {
+                  cardBorder = colors.feedback.error;
+                  cardBg = '#FCECEB';
+                }
+              } else if (isSelected) {
+                cardBorder = colors.brand.cobalt;
+                cardBg = colors.interactive.primarySubtle;
+              }
+
+              return (
+                <Pressable
+                  key={opt.id}
+                  onPress={() => {
+                    if (!checked) setSelectedId(opt.id);
+                  }}
+                  disabled={checked}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: isSelected }}
+                  style={[
+                    styles.optionCard,
+                    { borderColor: cardBorder, backgroundColor: cardBg },
+                  ]}
+                >
+                  <View style={styles.optionTopRow}>
+                    <AppText
+                      variant="cardHeading"
+                      style={styles.flex}
+                      tone={
+                        checked && isOptionCorrect
+                          ? 'success'
+                          : checked && isSelected && !isOptionCorrect
+                            ? 'error'
+                            : isSelected
+                              ? 'cobalt'
+                              : 'primary'
+                      }
+                    >
+                      {opt.label}
+                    </AppText>
+                    {checked && isOptionCorrect ? (
+                      <Check
+                        size={20}
+                        color={colors.feedback.success}
+                        strokeWidth={2.8}
+                      />
+                    ) : checked && isSelected && !isOptionCorrect ? (
+                      <X
+                        size={20}
+                        color={colors.feedback.error}
+                        strokeWidth={2.8}
+                      />
+                    ) : null}
+                  </View>
+                  {opt.sublabel ? (
+                    <AppText variant="supporting" tone="secondary">
+                      {opt.sublabel}
+                    </AppText>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Instant Feedback Banner + Action CTA */}
+        <View style={styles.bottomArea}>
+          {checked ? (
+            <Surface
+              tone="surface"
+              style={[
+                styles.feedbackBanner,
+                {
+                  borderColor: isCorrect
+                    ? colors.feedback.success
+                    : colors.feedback.error,
+                },
+              ]}
+            >
+              <AppText
+                variant="label"
+                tone={isCorrect ? 'success' : 'error'}
+              >
+                {isCorrect ? 'GOOD JOB · SHARP REASONING' : 'NOT QUITE · KEY INSIGHT'}
+              </AppText>
+              <AppText variant="supporting" tone="primary">
+                {currentRound.explanation}
+              </AppText>
+            </Surface>
+          ) : null}
 
           {error ? (
             <AppText variant="caption" tone="error">
               {error}
             </AppText>
           ) : null}
-        </View>
 
-        <Button
-          label={`Complete Stage ${stageNumber}`}
-          onPress={handleFinishStub}
-          loading={loading}
-        />
+          {!checked ? (
+            <Button
+              label="Check answer"
+              onPress={handleCheck}
+              disabled={!selectedId}
+            />
+          ) : (
+            <Button
+              label={isLastRound ? 'Finish stage' : 'Continue'}
+              onPress={handleNext}
+              loading={loading}
+            />
+          )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -188,35 +360,83 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background.primary,
   },
+  flex: {
+    flex: 1,
+  },
   container: {
     flexGrow: 1,
     paddingHorizontal: layout.screenPaddingX,
     paddingTop: spacing.base,
     paddingBottom: spacing['2xl'],
     justifyContent: 'space-between',
-    gap: spacing.xl,
+    gap: spacing.lg,
   },
   topSection: {
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.md,
   },
-  workoutBody: {
-    gap: spacing.base,
-  },
-  badgePill: {
-    alignSelf: 'flex-start',
+  comboChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
     backgroundColor: colors.brand.mustard,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: radius.full,
+  },
+  completePill: {
+    backgroundColor: colors.feedback.success,
     paddingHorizontal: spacing.md,
     paddingVertical: 5,
     borderRadius: radius.full,
   },
-  shellNote: {
+  noodleCoachRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  speechBubble: {
+    flex: 1,
+    backgroundColor: colors.background.surface,
+    borderWidth: 1.5,
+    borderColor: colors.border.default,
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.base,
+    paddingVertical: spacing.md,
+  },
+  scenarioCard: {
     gap: spacing.xs,
-    marginTop: spacing.sm,
+  },
+  questionBlock: {
+    gap: spacing.md,
+  },
+  optionsList: {
+    gap: spacing.md,
+  },
+  optionCard: {
+    borderWidth: 1.5,
+    borderRadius: radius.lg,
+    padding: spacing.base,
+    gap: spacing.xs,
+  },
+  optionTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  bottomArea: {
+    gap: spacing.md,
+    paddingTop: spacing.xs,
+  },
+  feedbackBanner: {
+    borderWidth: 1.5,
+    gap: spacing.xs,
   },
   victoryBody: {
     gap: spacing.base,
