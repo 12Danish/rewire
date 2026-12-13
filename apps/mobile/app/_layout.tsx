@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   Inter_400Regular,
   Inter_500Medium,
@@ -11,6 +11,7 @@ import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { useAuthStore } from '@/store/authStore';
 import { colors } from '@/theme';
 
 export default function RootLayout() {
@@ -21,7 +22,14 @@ export default function RootLayout() {
     Inter_700Bold,
   });
 
-  if (!fontsLoaded) {
+  const hydrated = useAuthStore((s) => s.hydrated);
+  const hydrate = useAuthStore((s) => s.hydrate);
+
+  useEffect(() => {
+    void hydrate();
+  }, [hydrate]);
+
+  if (!fontsLoaded || !hydrated) {
     return (
       <View style={styles.loader}>
         <ActivityIndicator size="large" color={colors.brand.cobalt} />

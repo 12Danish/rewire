@@ -1,0 +1,168 @@
+import React, { useState } from 'react';
+import { Redirect, useRouter } from 'expo-router';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { AppText, Button, Input, Surface, Wordmark } from '@/components';
+import { NoodleBadge } from '@/illustrations';
+import { useAuthStore } from '@/store/authStore';
+import { colors, layout, spacing } from '@/theme';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export default function EmailScreen() {
+  const router = useRouter();
+  const user = useAuthStore((s) => s.user);
+  const submitEmail = useAuthStore((s) => s.submitEmail);
+  const loading = useAuthStore((s) => s.loading);
+  const storeError = useAuthStore((s) => s.error);
+  const clearError = useAuthStore((s) => s.clearError);
+
+  const [email, setEmail] = useState('');
+  const [localError, setLocalError] = useState<string | null>(null);
+
+  if (user) {
+    return <Redirect href="/(main)/home" />;
+  }
+
+  const handleContinue = async () => {
+    const trimmed = email.trim().toLowerCase();
+    if (!EMAIL_REGEX.test(trimmed)) {
+      setLocalError('Please enter a valid email address.');
+      return;
+    }
+
+    setLocalError(null);
+    clearError();
+
+    try {
+      const { requiresCode } = await submitEmail(trimmed);
+      if (requiresCode) {
+        router.push('/(auth)/verify');
+      } else {
+        router.replace('/(main)/home');
+      }
+    } catch {
+      // error is captured in authStore
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.topBar}>
+            <Pressable
+              onPress={() => router.back()}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+            >
+              <AppText variant="caption" tone="secondary">
+                ← Back
+              </AppText>
+            </Pressable>
+            <Wordmark size="standard" />
+          </View>
+
+          <View style={styles.content}>
+            <AppText variant="pageHeading">Enter your email</AppText>
+            <AppText variant="body" tone="secondary">
+              No passwords. We’ll send a one-time 6-digit code the first time
+              you join—after that, you’re straight in.
+            </AppText>
+
+            <Surface tone="surface" style={styles.noodleRow}>
+              <NoodleBadge size={56} />
+              <AppText variant="supporting" tone="secondary" style={styles.flex}>
+                Your progress, Clarity Points, and lifetime unlock stay synced
+                to this email.
+              </AppText>
+            </Surface>
+
+            <View style={styles.form}>
+              <Input
+                label="Email address"
+                placeholder="you@domain.com"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                returnKeyType="done"
+                value={email}
+                onChangeText={(text) => {
+                  setEmail(text);
+                  if (localError) setLocalError(null);
+                  if (storeError) clearError();
+                }}
+                onSubmitEditing={handleContinue}
+                error={localError ?? storeError ?? undefined}
+              />
+            </View>
+          </View>
+
+          <View style={styles.footer}>
+            <Button
+              label="Continue"
+              onPress={handleContinue}
+              loading={loading}
+              disabled={!email.trim()}
+            />
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.background.primary,
+  },
+  flex: {
+    flex: 1,
+  },
+  container: {
+    flexGrow: 1,
+    paddingHorizontal: layout.screenPaddingX,
+    paddingTop: spacing.base,
+    paddingBottom: spacing['2xl'],
+    justifyContent: 'space-between',
+    gap: spacing.xl,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  content: {
+    gap: spacing.base,
+  },
+  noodleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginTop: spacing.xs,
+  },
+  form: {
+    marginTop: spacing.sm,
+  },
+  footer: {
+    paddingTop: spacing.base,
+  },
+});

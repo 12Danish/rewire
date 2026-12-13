@@ -19,6 +19,11 @@ class Settings(BaseSettings):
     jwt_secret_key: str = "change-me-in-production-super-secret-key"
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 43200  # 30 days
+    magic_code_expire_minutes: int = 10
+
+    # Transactional Email (Resend free tier: 3,000 emails/month)
+    resend_api_key: str = ""
+    email_from: str = "rewire. <onboarding@resend.dev>"
 
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
