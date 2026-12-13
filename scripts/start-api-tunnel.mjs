@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Starts a free Cloudflare Quick Tunnel (zero browser warning page!) to local
- * FastAPI (port 8000) and automatically writes EXPO_PUBLIC_API_URL into
+ * Starts an official Cloudflare Quick Tunnel (zero browser warning page!) to
+ * local FastAPI (port 8000) and automatically writes EXPO_PUBLIC_API_URL into
  * apps/mobile/.env so Expo Go + Stripe Checkout return work seamlessly.
  */
 import { spawn } from 'node:child_process';
@@ -11,9 +11,11 @@ import { resolve } from 'node:path';
 const ENV_PATH = resolve(process.cwd(), 'apps/mobile/.env');
 
 console.log('Starting Cloudflare Quick Tunnel for FastAPI (http://localhost:8000)...');
-const proc = spawn('npx', ['-y', 'untun@latest', 'tunnel', 'http://localhost:8000'], {
-  stdio: ['ignore', 'pipe', 'pipe'],
-});
+const proc = spawn(
+  'npx',
+  ['-y', 'cloudflared', 'tunnel', '--url', 'http://localhost:8000'],
+  { stdio: ['ignore', 'pipe', 'pipe'] }
+);
 
 let saved = false;
 
