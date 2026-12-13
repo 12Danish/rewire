@@ -23,6 +23,7 @@ interface AuthState {
   verifyCode: (code: string) => Promise<void>;
   resendCode: () => Promise<void>;
   markDiagnosticCompleted: () => void;
+  markLifetimePro: () => void;
   logout: () => Promise<void>;
   clearError: () => void;
 }
@@ -121,6 +122,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const current = get().user;
     if (current) {
       set({ user: { ...current, has_completed_diagnostic: true } });
+    }
+  },
+
+  markLifetimePro: () => {
+    const current = get().user;
+    if (current) {
+      set({ user: { ...current, is_lifetime_pro: true } });
     }
   },
 
