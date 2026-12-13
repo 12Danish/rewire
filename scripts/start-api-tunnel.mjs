@@ -25,21 +25,18 @@ const proc = spawn(
   { stdio: ['ignore', 'pipe', 'pipe'] }
 );
 
-let saved = false;
+let lastUrl = '';
 
 function handleOutput(chunk, stream) {
   const text = chunk.toString();
   stream.write(text);
 
-  if (!saved) {
-    const match = text.match(/https:\/\/[a-zA-Z0-9-]+\.lhr\.life/);
-    if (match) {
-      saved = true;
-      const url = match[0].trim();
-      writeFileSync(ENV_PATH, `EXPO_PUBLIC_API_URL=${url}\n`, 'utf-8');
-      console.log(`\nSaved EXPO_PUBLIC_API_URL=${url} to apps/mobile/.env`);
-      console.log('Now run in Terminal 3: cd ~/rewire/apps/mobile && npx expo start --tunnel ngrok -c\n');
-    }
+  const match = text.match(/https:\/\/[a-zA-Z0-9.-]+\.lhr\.life/);
+  if (match && match[0].trim() !== lastUrl) {
+    lastUrl = match[0].trim();
+    writeFileSync(ENV_PATH, `EXPO_PUBLIC_API_URL=${lastUrl}\n`, 'utf-8');
+    console.log(`\nSaved EXPO_PUBLIC_API_URL=${lastUrl} to apps/mobile/.env`);
+    console.log('Now run in Terminal 3: cd ~/rewire/apps/mobile && npx expo start --tunnel ngrok -c\n');
   }
 }
 
