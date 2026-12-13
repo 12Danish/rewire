@@ -1,9 +1,11 @@
 import * as ExpoLinking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Redirect, useRouter } from 'expo-router';
 import {
   AppState,
   Linking,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -100,7 +102,18 @@ export default function PaywallScreen() {
       const returnUrl = ExpoLinking.createURL('/paywall');
       const session = await createCheckoutSessionApi(token, returnUrl);
       setPendingSessionId(session.session_id);
-      await Linking.openURL(session.checkout_url);
+
+      if (Platform.OS === 'web') {
+        await Linking.openURL(session.checkout_url);
+      } else {
+        const result = await WebBrowser.openAuthSessionAsync(
+          session.checkout_url,
+          returnUrl
+        );
+        if (result.type === 'success' || result.type === 'dismiss') {
+          await verifyPendingSession(session.session_id);
+        }
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Failed to start Stripe Checkout'
