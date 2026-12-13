@@ -1,6 +1,10 @@
 from pydantic import BaseModel
 
 
+class CreateCheckoutPayload(BaseModel):
+    return_url: str | None = None
+
+
 class CheckoutSessionResponse(BaseModel):
     session_id: str
     checkout_url: str

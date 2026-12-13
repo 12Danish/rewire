@@ -1,3 +1,4 @@
+import * as ExpoLinking from 'expo-linking';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Redirect, useRouter } from 'expo-router';
 import {
@@ -96,7 +97,8 @@ export default function PaywallScreen() {
     setLoading(true);
     setError(null);
     try {
-      const session = await createCheckoutSessionApi(token);
+      const returnUrl = ExpoLinking.createURL('/paywall');
+      const session = await createCheckoutSessionApi(token, returnUrl);
       setPendingSessionId(session.session_id);
       await Linking.openURL(session.checkout_url);
     } catch (err) {
@@ -221,22 +223,17 @@ export default function PaywallScreen() {
 
         {/* Value Stack + Price Anchor */}
         <Surface tone="surface" style={styles.offerCard}>
-          <View style={styles.priceRow}>
-            <View>
-              <AppText variant="label" tone="cobalt">
-                ONE-TIME LIFETIME ACCESS
-              </AppText>
-              <View style={styles.priceValueRow}>
-                <AppText variant="stat">$29</AppText>
-                <AppText variant="supporting" tone="muted">
-                  USD · forever
-                </AppText>
-              </View>
-            </View>
+          <View style={styles.priceHeader}>
             <View style={styles.noSubBadge}>
               <Sparkles size={13} color={colors.brand.ink} strokeWidth={2.2} />
               <AppText variant="label" tone="primary">
-                NO SUBSCRIPTION
+                NO SUBSCRIPTION · ONE-TIME
+              </AppText>
+            </View>
+            <View style={styles.priceValueRow}>
+              <AppText variant="stat">$29</AppText>
+              <AppText variant="supporting" tone="muted">
+                USD · forever
               </AppText>
             </View>
           </View>
@@ -361,19 +358,16 @@ const styles = StyleSheet.create({
   offerCard: {
     gap: spacing.base,
   },
-  priceRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
+  priceHeader: {
     gap: spacing.sm,
   },
   priceValueRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: spacing.xs,
-    marginTop: 2,
   },
   noSubBadge: {
+    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,

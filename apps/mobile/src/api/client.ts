@@ -223,11 +223,15 @@ export function completeStageApi(
 }
 
 export function createCheckoutSessionApi(
-  token: string
+  token: string,
+  returnUrl?: string
 ): Promise<CheckoutSessionResponse> {
   return apiFetch<CheckoutSessionResponse>(
     '/billing/checkout-session',
-    { method: 'POST' },
+    {
+      method: 'POST',
+      body: JSON.stringify({ return_url: returnUrl ?? null }),
+    },
     token
   );
 }

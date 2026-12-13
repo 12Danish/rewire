@@ -1,7 +1,8 @@
+import urllib.parse
 import uuid
 
 import stripe
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
 from fastapi.responses import HTMLResponse
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +15,7 @@ from app.schemas.billing import (
     BillingStatusResponse,
     CheckoutSessionResponse,
     ConfirmSessionPayload,
+    CreateCheckoutPayload,
 )
 
 router = APIRouter(prefix="/billing", tags=["billing"])
@@ -67,6 +69,7 @@ async def _mark_session_paid(
 @router.post("/checkout-session", response_model=CheckoutSessionResponse)
 async def create_checkout_session(
     request: Request,
+    payload: CreateCheckoutPayload | None = Body(default=None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> CheckoutSessionResponse:
@@ -78,6 +81,8 @@ async def create_checkout_session(
 
     _require_stripe_key()
     base_url = _resolve_public_base_url(request)
+    app_return = (payload.return_url if payload and payload.return_url else "rewire://paywall")
+    encoded_return = urllib.parse.quote(app_return, safe="")
 
     try:
         session = stripe.checkout.Session.create(
@@ -97,8 +102,8 @@ async def create_checkout_session(
                 }
             ],
             metadata={"user_id": str(current_user.id)},
-            success_url=f"{base_url}/billing/checkout-return?status=success&session_id={{CHECKOUT_SESSION_ID}}",
-            cancel_url=f"{base_url}/billing/checkout-return?status=cancelled",
+            success_url=f"{base_url}/billing/checkout-return?status=success&session_id={{CHECKOUT_SESSION_ID}}&return_url={encoded_return}",
+            cancel_url=f"{base_url}/billing/checkout-return?status=cancelled&return_url={encoded_return}",
         )
     except stripe.StripeError as exc:
         raise HTTPException(
@@ -216,6 +221,7 @@ async def stripe_webhook(
 async def checkout_return_page(
     status: str = "success",
     session_id: str | None = None,
+    return_url: str = "rewire://paywall",
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     unlocked = False
@@ -261,10 +267,15 @@ async def checkout_return_page(
           </div>
           <h1 style="font-size:26px;margin:0 0 12px 0;line-height:1.2;">{headline}</h1>
           <p style="font-size:16px;line-height:1.5;color:#53534D;margin:0 0 24px 0;">{body}</p>
-          <a href="rewire://paywall" style="display:block;text-align:center;background:#243BC5;color:#FFFFFF;text-decoration:none;font-weight:700;padding:15px 20px;border-radius:12px;font-size:16px;">
+          <a id="return-btn" href="{return_url}" style="display:block;text-align:center;background:#243BC5;color:#FFFFFF;text-decoration:none;font-weight:700;padding:15px 20px;border-radius:12px;font-size:16px;">
             Return to rewire.
           </a>
         </div>
+        <script>
+          setTimeout(function () {{
+            window.location.href = {return_url!r};
+          }}, 600);
+        </script>
       </body>
     </html>
     """
