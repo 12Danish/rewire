@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Starts an official Cloudflare Quick Tunnel (zero browser warning page!) to
- * local FastAPI (port 8000) and automatically writes EXPO_PUBLIC_API_URL into
- * apps/mobile/.env so Expo Go + Stripe Checkout return work seamlessly.
+ * Starts a free SSH HTTPS tunnel via localhost.run (zero browser warning page,
+ * zero account required) to local FastAPI (port 8000) and automatically writes
+ * EXPO_PUBLIC_API_URL into apps/mobile/.env.
  */
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -10,10 +10,18 @@ import { resolve } from 'node:path';
 
 const ENV_PATH = resolve(process.cwd(), 'apps/mobile/.env');
 
-console.log('Starting Cloudflare Quick Tunnel for FastAPI (http://localhost:8000)...');
+console.log('Starting HTTPS tunnel (localhost.run) for FastAPI on http://localhost:8000...');
 const proc = spawn(
-  'npx',
-  ['-y', 'cloudflared', 'tunnel', '--url', 'http://localhost:8000'],
+  'ssh',
+  [
+    '-o',
+    'StrictHostKeyChecking=no',
+    '-o',
+    'ServerAliveInterval=30',
+    '-R',
+    '80:localhost:8000',
+    'nokey@localhost.run',
+  ],
   { stdio: ['ignore', 'pipe', 'pipe'] }
 );
 
@@ -24,7 +32,7 @@ function handleOutput(chunk, stream) {
   stream.write(text);
 
   if (!saved) {
-    const match = text.match(/https:\/\/[a-zA-Z0-9-]+\.trycloudflare\.com/);
+    const match = text.match(/https:\/\/[a-zA-Z0-9-]+\.lhr\.life/);
     if (match) {
       saved = true;
       const url = match[0].trim();
