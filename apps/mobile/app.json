@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "rewire.",
+    "slug": "rewire",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "rewire",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F5F0E6",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.rewire.app"
+    },
+    "android": {
+      "package": "com.rewire.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#F5F0E6"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/images/noodle.jpg"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      "expo-asset"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
