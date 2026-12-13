@@ -10,7 +10,10 @@ from app.models.tables import DiagnosticProfile, StageAttempt, User
 from app.schemas.progress import (
     CompleteStagePayload,
     CompleteStageResponse,
+    DailyXpPoint,
+    PillarStat,
     StageNode,
+    StatsResponse,
     TimelineResponse,
 )
 
@@ -215,4 +218,117 @@ async def complete_stage(
         clarity_score=clarity_score,
         mental_power_gain_pct=gain_pct,
         should_show_paywall=should_show_paywall,
+    )
+
+
+@router.get("/stats", response_model=StatsResponse)
+async def get_stats(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> StatsResponse:
+    profile_res = await db.execute(
+        select(DiagnosticProfile).where(DiagnosticProfile.user_id == current_user.id)
+    )
+    profile = profile_res.scalar_one_or_none()
+    baseline = profile.baseline_score if profile else 42
+
+    attempts_res = await db.execute(
+        select(StageAttempt).where(StageAttempt.user_id == current_user.id)
+    )
+    attempts = list(attempts_res.scalars().all())
+
+    xp_by_day: dict[str, int] = {}
+    best_by_stage: dict[int, int] = {}
+    unique_dates = set()
+
+    for attempt in attempts:
+        day_str = attempt.completed_at.astimezone(timezone.utc).date().isoformat()
+        unique_dates.add(day_str)
+        xp_by_day[day_str] = xp_by_day.get(day_str, 0) + attempt.points_earned
+        prev = best_by_stage.get(attempt.stage_number, -1)
+        if attempt.score > prev:
+            best_by_stage[attempt.stage_number] = attempt.score
+
+    sorted_dates = sorted(unique_dates)
+
+    # Compute current & longest streak from check-in dates
+    longest_streak = 0
+    running = 0
+    prev_date = None
+    for d_str in sorted_dates:
+        d = datetime.fromisoformat(d_str).date()
+        if prev_date is not None and (d - prev_date).days == 1:
+            running += 1
+        else:
+            running = 1
+        longest_streak = max(longest_streak, running)
+        prev_date = d
+
+    today = datetime.now(timezone.utc).date()
+    current_streak = 0
+    cursor = today
+    if cursor.isoformat() not in unique_dates:
+        cursor = today - timedelta(days=1)
+    while cursor.isoformat() in unique_dates:
+        current_streak += 1
+        cursor -= timedelta(days=1)
+    current_streak = max(current_streak, current_user.streak_days if unique_dates else 0)
+    longest_streak = max(longest_streak, current_streak)
+
+    # Last 7 days XP series
+    day_names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    weekly_xp: list[DailyXpPoint] = []
+    for offset in range(6, -1, -1):
+        d = today - timedelta(days=offset)
+        d_str = d.isoformat()
+        weekly_xp.append(
+            DailyXpPoint(
+                date=d_str,
+                day_label=day_names[d.weekday()],
+                xp=xp_by_day.get(d_str, 0),
+            )
+        )
+
+    # Pillar breakdown
+    stage_pillar_map = {s["stage_number"]: s["pillar"] for s in STAGE_CATALOG}
+    pillar_scores_map: dict[str, list[int]] = {"focus": [], "logic": [], "synthesis": []}
+    for stage_num, score in best_by_stage.items():
+        p = stage_pillar_map.get(stage_num)
+        if p:
+            pillar_scores_map[p].append(score)
+
+    pillar_labels = {
+        "focus": "Focus & Signal",
+        "logic": "Structured Logic",
+        "synthesis": "Creative Synthesis",
+    }
+    pillar_stats = [
+        PillarStat(
+            pillar=p,
+            label=pillar_labels[p],
+            score=(
+                round(sum(scores) / len(scores))
+                if scores
+                else max(25, baseline - 5)
+            ),
+        )
+        for p, scores in pillar_scores_map.items()
+    ]
+
+    gain_pct = len(best_by_stage) * GAIN_PER_STAGE_PCT
+    clarity_score = min(99, baseline + gain_pct)
+    member_since = current_user.created_at.strftime("%b %Y")
+
+    return StatsResponse(
+        email=current_user.email,
+        member_since=member_since,
+        is_lifetime_pro=current_user.is_lifetime_pro,
+        clarity_score=clarity_score,
+        total_xp=current_user.clarity_points,
+        total_workouts=len(attempts),
+        current_streak=current_streak,
+        longest_streak=longest_streak,
+        checkin_dates=sorted_dates,
+        weekly_xp=weekly_xp,
+        pillar_stats=pillar_stats,
     )

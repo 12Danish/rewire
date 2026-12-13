@@ -40,3 +40,29 @@ class CompleteStageResponse(BaseModel):
     clarity_score: int
     mental_power_gain_pct: int
     should_show_paywall: bool
+
+
+class DailyXpPoint(BaseModel):
+    date: str  # YYYY-MM-DD
+    day_label: str  # Mon, Tue, ...
+    xp: int
+
+
+class PillarStat(BaseModel):
+    pillar: str
+    label: str
+    score: int  # 0-100
+
+
+class StatsResponse(BaseModel):
+    email: str
+    member_since: str
+    is_lifetime_pro: bool
+    clarity_score: int
+    total_xp: int
+    total_workouts: int
+    current_streak: int
+    longest_streak: int
+    checkin_dates: list[str]
+    weekly_xp: list[DailyXpPoint]
+    pillar_stats: list[PillarStat]

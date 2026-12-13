@@ -3,7 +3,7 @@ import uuid
 
 import stripe
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -217,13 +217,13 @@ async def stripe_webhook(
     return {"received": "true"}
 
 
-@router.get("/checkout-return", response_class=HTMLResponse, include_in_schema=False)
+@router.get("/checkout-return", include_in_schema=False)
 async def checkout_return_page(
     status: str = "success",
     session_id: str | None = None,
     return_url: str = "rewire://paywall",
     db: AsyncSession = Depends(get_db),
-) -> HTMLResponse:
+):
     unlocked = False
     if status == "success" and session_id and settings.stripe_secret_key:
         stripe.api_key = settings.stripe_secret_key
@@ -236,6 +236,19 @@ async def checkout_return_page(
                 unlocked = await _mark_session_paid(db, session.id, user_uuid)
         except Exception:
             unlocked = False
+
+    # HTTP 302 redirect back to Expo's return_url lets expo-web-browser
+    # (Chrome Custom Tabs / ASWebAuthenticationSession) auto-close seamlessly!
+    if return_url and (
+        return_url.startswith("exp://")
+        or return_url.startswith("rewire://")
+        or return_url.startswith("http://localhost")
+    ):
+        sep = "&" if "?" in return_url else "?"
+        target = f"{return_url}{sep}checkout={status}"
+        if session_id:
+            target += f"&session_id={session_id}"
+        return RedirectResponse(url=target, status_code=302)
 
     if status == "success":
         headline = (
