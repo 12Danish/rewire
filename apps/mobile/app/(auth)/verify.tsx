@@ -16,6 +16,7 @@ import { colors, layout, spacing } from '@/theme';
 
 export default function VerifyCodeScreen() {
   const router = useRouter();
+  const user = useAuthStore((s) => s.user);
   const pendingEmail = useAuthStore((s) => s.pendingEmail);
   const emailSent = useAuthStore((s) => s.emailSent);
   const devCode = useAuthStore((s) => s.devCode);
@@ -28,6 +29,10 @@ export default function VerifyCodeScreen() {
   const [code, setCode] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   const [resentNote, setResentNote] = useState(false);
+
+  if (user) {
+    return <Redirect href="/(main)/home" />;
+  }
 
   if (!pendingEmail) {
     return <Redirect href="/(auth)/email" />;

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -19,6 +19,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function EmailScreen() {
   const router = useRouter();
+  const user = useAuthStore((s) => s.user);
   const submitEmail = useAuthStore((s) => s.submitEmail);
   const loading = useAuthStore((s) => s.loading);
   const storeError = useAuthStore((s) => s.error);
@@ -26,6 +27,10 @@ export default function EmailScreen() {
 
   const [email, setEmail] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
+
+  if (user) {
+    return <Redirect href="/(main)/home" />;
+  }
 
   const handleContinue = async () => {
     const trimmed = email.trim().toLowerCase();
