@@ -22,6 +22,7 @@ interface AuthState {
   submitEmail: (email: string) => Promise<{ requiresCode: boolean }>;
   verifyCode: (code: string) => Promise<void>;
   resendCode: () => Promise<void>;
+  markDiagnosticCompleted: () => void;
   logout: () => Promise<void>;
   clearError: () => void;
 }
@@ -114,6 +115,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const email = get().pendingEmail;
     if (!email) return;
     await get().submitEmail(email);
+  },
+
+  markDiagnosticCompleted: () => {
+    const current = get().user;
+    if (current) {
+      set({ user: { ...current, has_completed_diagnostic: true } });
+    }
   },
 
   logout: async () => {
