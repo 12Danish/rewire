@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     debug: bool = True
 
     database_url: str = (
-        "postgresql+asyncpg://rewire:rewire_dev_password@localhost:5432/rewire"
+        "postgresql+asyncpg://rewire:rewire_dev_password@localhost:5433/rewire"
     )
 
     jwt_secret_key: str = "change-me-in-production-super-secret-key"
