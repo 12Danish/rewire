@@ -20,7 +20,15 @@ export default function IntroScreen() {
   const [beat, setBeat] = useState<0 | 1 | 2>(0);
 
   if (user) {
-    return <Redirect href="/(main)/home" />;
+    return (
+      <Redirect
+        href={
+          user.has_completed_diagnostic
+            ? '/(main)/home'
+            : '/(onboarding)/diagnostic'
+        }
+      />
+    );
   }
 
   const goToEmail = () => {
