@@ -1,5 +1,29 @@
-const API_BASE_URL =
-  process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+
+function resolveApiBaseUrl(): string {
+  if (process.env.EXPO_PUBLIC_API_URL) {
+    return process.env.EXPO_PUBLIC_API_URL.replace(/\/$/, '');
+  }
+
+  // On native LAN mode, reuse the Metro host IP automatically
+  if (Platform.OS !== 'web') {
+    const hostUri = Constants.expoConfig?.hostUri;
+    if (hostUri) {
+      const host = hostUri.split(':')[0];
+      if (host && host !== 'localhost' && host !== '127.0.0.1' && !host.includes('ngrok') && !host.includes('exp.direct')) {
+        return `http://${host}:8000`;
+      }
+    }
+    if (Platform.OS === 'android') {
+      return 'http://10.0.2.2:8000';
+    }
+  }
+
+  return 'http://localhost:8000';
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 export interface HealthResponse {
   status: string;
@@ -37,6 +61,7 @@ export async function apiFetch<T>(
 ): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    'bypass-tunnel-reminder': 'true',
     ...(options.headers as Record<string, string> | undefined),
   };
 
