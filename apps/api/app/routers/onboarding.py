@@ -48,7 +48,7 @@ def _compute_baseline(payload: DiagnosticSubmitPayload) -> tuple[int, str]:
     score += blank_adjust.get(payload.blank_page_friction, -4)
     clamped = max(28, min(68, score))
 
-    pillar = payload.rustiest_pillar if payload.rustiest_pillar in PILLAR_META else "focus"
+    pillar = payload.rustiest_skill if payload.rustiest_skill in PILLAR_META else "focus"
     return clamped, pillar
 
 
