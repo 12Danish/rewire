@@ -29,7 +29,15 @@ export default function EmailScreen() {
   const [localError, setLocalError] = useState<string | null>(null);
 
   if (user) {
-    return <Redirect href="/(main)/home" />;
+    return (
+      <Redirect
+        href={
+          user.has_completed_diagnostic
+            ? '/(main)/home'
+            : '/(onboarding)/diagnostic'
+        }
+      />
+    );
   }
 
   const handleContinue = async () => {

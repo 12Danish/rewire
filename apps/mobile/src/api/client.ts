@@ -54,6 +54,60 @@ export interface VerifyCodeResponse {
   user: AuthUser;
 }
 
+export interface DiagnosticSubmitPayload {
+  ai_frequency: string;
+  blank_page_friction: string;
+  rustiest_skill: 'focus' | 'logic' | 'synthesis';
+  daily_goal: string;
+}
+
+export interface DiagnosticProfileResponse {
+  baseline_score: number;
+  weakest_pillar: string;
+  pillar_label: string;
+  summary: string;
+  answers: Record<string, string>;
+}
+
+export type StageStatus = 'completed' | 'current' | 'locked' | 'pro_locked';
+
+export interface StageNode {
+  stage_number: number;
+  title: string;
+  subtitle: string;
+  pillar: 'focus' | 'logic' | 'synthesis';
+  duration_label: string;
+  xp_reward: number;
+  requires_pro: boolean;
+  status: StageStatus;
+  best_score: number | null;
+}
+
+export interface TimelineResponse {
+  clarity_points: number;
+  streak_days: number;
+  is_lifetime_pro: boolean;
+  baseline_score: number;
+  clarity_score: number;
+  mental_power_gain_pct: number;
+  completed_stages_count: number;
+  weekly_free_used: number;
+  weekly_free_limit: number;
+  should_show_paywall: boolean;
+  stages: StageNode[];
+}
+
+export interface CompleteStageResponse {
+  stage_number: number;
+  score: number;
+  points_earned: number;
+  total_clarity_points: number;
+  streak_days: number;
+  clarity_score: number;
+  mental_power_gain_pct: number;
+  should_show_paywall: boolean;
+}
+
 export async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
@@ -122,4 +176,37 @@ export function verifyMagicCode(
 
 export function fetchMe(token: string): Promise<AuthUser> {
   return apiFetch<AuthUser>('/auth/me', { method: 'GET' }, token);
+}
+
+export function submitDiagnosticApi(
+  token: string,
+  payload: DiagnosticSubmitPayload
+): Promise<DiagnosticProfileResponse> {
+  return apiFetch<DiagnosticProfileResponse>(
+    '/onboarding/diagnostic',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    token
+  );
+}
+
+export function fetchTimelineApi(token: string): Promise<TimelineResponse> {
+  return apiFetch<TimelineResponse>('/progress/timeline', { method: 'GET' }, token);
+}
+
+export function completeStageApi(
+  token: string,
+  stageNumber: number,
+  score: number
+): Promise<CompleteStageResponse> {
+  return apiFetch<CompleteStageResponse>(
+    `/progress/stages/${stageNumber}/complete`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ score }),
+    },
+    token
+  );
 }

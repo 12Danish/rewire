@@ -31,7 +31,15 @@ export default function VerifyCodeScreen() {
   const [resentNote, setResentNote] = useState(false);
 
   if (user) {
-    return <Redirect href="/(main)/home" />;
+    return (
+      <Redirect
+        href={
+          user.has_completed_diagnostic
+            ? '/(main)/home'
+            : '/(onboarding)/diagnostic'
+        }
+      />
+    );
   }
 
   if (!pendingEmail) {
