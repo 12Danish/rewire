@@ -88,17 +88,33 @@ export default function ExerciseShellScreen() {
                   stop now.
                 </AppText>
                 <AppText variant="supporting" tone="secondary">
-                  Phase 4 will open the full Stripe Lifetime Paywall ($29 — Pay
-                  once. Think for life.) right from this moment.
+                  2 free workouts a week only maintains. Unlock daily rewiring
+                  and Stages 4+ forever for a one-time $29.
                 </AppText>
               </Surface>
             ) : null}
           </View>
 
-          <Button
-            label="Back to my path"
-            onPress={() => router.replace('/(main)/home')}
-          />
+          <View style={styles.victoryFooter}>
+            {result.should_show_paywall ? (
+              <>
+                <Button
+                  label="Unlock Lifetime Pro — $29"
+                  onPress={() => router.replace('/paywall')}
+                />
+                <Button
+                  label="Back to my path"
+                  variant="ghost"
+                  onPress={() => router.replace('/(main)/home')}
+                />
+              </>
+            ) : (
+              <Button
+                label="Back to my path"
+                onPress={() => router.replace('/(main)/home')}
+              />
+            )}
+          </View>
         </ScrollView>
       </SafeAreaView>
     );
@@ -224,5 +240,8 @@ const styles = StyleSheet.create({
   },
   paywallTeaser: {
     gap: spacing.xs,
+  },
+  victoryFooter: {
+    gap: spacing.sm,
   },
 });

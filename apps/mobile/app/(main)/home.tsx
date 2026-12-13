@@ -77,7 +77,11 @@ export default function TimelineHomeScreen() {
   };
 
   const handleStagePress = (stage: StageNode) => {
-    if (stage.status === 'locked' || stage.status === 'pro_locked') {
+    if (stage.status === 'pro_locked') {
+      router.push('/paywall');
+      return;
+    }
+    if (stage.status === 'locked') {
       return;
     }
     router.push(`/exercise/${stage.stage_number}`);
@@ -189,10 +193,8 @@ export default function TimelineHomeScreen() {
               </View>
             </View>
             <Button
-              label="Unlock Lifetime Pro — $29 (Phase 4)"
-              onPress={() => {
-                // Phase 4 wires this directly to /paywall + Stripe Checkout
-              }}
+              label="Unlock Lifetime Pro — $29"
+              onPress={() => router.push('/paywall')}
             />
           </Surface>
         ) : null}
@@ -246,14 +248,14 @@ export default function TimelineHomeScreen() {
 
                   <Pressable
                     onPress={() => handleStagePress(stage)}
-                    disabled={isLocked}
+                    disabled={stage.status === 'locked'}
                     accessibilityRole="button"
                     accessibilityLabel={`Stage ${stage.stage_number}: ${stage.title}`}
                     style={({ pressed }) => [
                       styles.stageCard,
                       isCurrent && styles.stageCardCurrent,
                       isLocked && styles.stageCardLocked,
-                      pressed && !isLocked && styles.stageCardPressed,
+                      pressed && stage.status !== 'locked' && styles.stageCardPressed,
                     ]}
                   >
                     {/* Left Geometric Bauhaus Node */}
