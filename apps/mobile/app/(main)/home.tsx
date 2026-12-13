@@ -8,16 +8,11 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Check, Flame, Lock, LogOut, Play, Sparkles } from 'lucide-react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { Check, Flame, Lock, Play, Sparkles, Star } from 'lucide-react-native';
 
 import { StageNode } from '@/api/client';
-import {
-  AppText,
-  Button,
-  ProgressBar,
-  Surface,
-  Wordmark,
-} from '@/components';
+import { AppText, Button, Surface, Wordmark } from '@/components';
 import { NoodleBadge } from '@/illustrations';
 import { useAuthStore } from '@/store/authStore';
 import { useProgressStore } from '@/store/progressStore';
@@ -29,24 +24,29 @@ const PILLAR_COLORS: Record<StageNode['pillar'], string> = {
   synthesis: colors.brand.vermilion,
 };
 
-const PILLAR_LABELS: Record<StageNode['pillar'], string> = {
-  focus: 'FOCUS & SIGNAL',
-  logic: 'STRUCTURED LOGIC',
-  synthesis: 'CREATIVE SYNTHESIS',
-};
+// Alternating X offsets to align stage medallions onto our winding Bauhaus S-road
+const NODE_ALIGNMENTS: ('center' | 'left' | 'right')[] = [
+  'center',
+  'left',
+  'right',
+  'left',
+  'center',
+];
 
-const STAGGER_OFFSETS = [0, 26, -18, 22, -10];
+function getStars(bestScore: number | null): number {
+  if (bestScore === null) return 0;
+  if (bestScore >= 90) return 3;
+  if (bestScore >= 70) return 2;
+  return 1;
+}
 
-export default function TimelineHomeScreen() {
+export default function JourneyMapScreen() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
-  const logout = useAuthStore((s) => s.logout);
-
   const timeline = useProgressStore((s) => s.timeline);
   const loading = useProgressStore((s) => s.loading);
   const error = useProgressStore((s) => s.error);
   const loadTimeline = useProgressStore((s) => s.loadTimeline);
-  const resetProgress = useProgressStore((s) => s.resetProgress);
 
   useEffect(() => {
     if (user) {
@@ -70,12 +70,6 @@ export default function TimelineHomeScreen() {
     return <Redirect href="/(onboarding)/diagnostic" />;
   }
 
-  const handleLogout = async () => {
-    resetProgress();
-    await logout();
-    router.replace('/');
-  };
-
   const handleStagePress = (stage: StageNode) => {
     if (stage.status === 'pro_locked') {
       router.push('/paywall');
@@ -89,106 +83,84 @@ export default function TimelineHomeScreen() {
 
   const clarityScore = timeline?.clarity_score ?? 42;
   const gainPct = timeline?.mental_power_gain_pct ?? 0;
-  const freeLeft = timeline
-    ? Math.max(0, timeline.weekly_free_limit - timeline.weekly_free_used)
-    : 2;
+  const isPro = Boolean(timeline?.is_lifetime_pro || user.is_lifetime_pro);
+  const stages = timeline?.stages ?? [];
+  const currentStage = stages.find((s) => s.status === 'current');
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView
         contentContainerStyle={styles.container}
         showsVerticalScrollIndicator={false}
       >
-        {/* Top Bar */}
+        {/* Top Metrics Bar */}
         <View style={styles.topBar}>
           <Wordmark size="standard" />
           <View style={styles.topMetrics}>
-            <View style={styles.metricChip}>
+            <Pressable
+              onPress={() => router.push('/(main)/stats')}
+              style={styles.metricChip}
+            >
               <Flame size={15} color={colors.brand.vermilion} strokeWidth={2.2} />
               <AppText variant="caption">
                 {timeline?.streak_days ?? user.streak_days}d
               </AppText>
-            </View>
-            <View style={styles.metricChip}>
+            </Pressable>
+            <Pressable
+              onPress={() => router.push('/(main)/stats')}
+              style={styles.metricChip}
+            >
               <Sparkles size={15} color={colors.brand.cobalt} strokeWidth={2.2} />
               <AppText variant="caption" tone="cobalt">
                 {timeline?.clarity_points ?? user.clarity_points} XP
               </AppText>
-            </View>
+            </Pressable>
             <Pressable
-              onPress={handleLogout}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel="Sign out"
-              style={styles.logoutBtn}
+              onPress={() => {
+                if (!isPro) router.push('/paywall');
+              }}
+              style={[styles.planChip, isPro && styles.planChipPro]}
             >
-              <LogOut size={18} color={colors.text.secondary} strokeWidth={2} />
+              <AppText variant="label" tone={isPro ? 'inverse' : 'primary'}>
+                {isPro ? 'PRO' : 'FREE'}
+              </AppText>
             </Pressable>
           </View>
         </View>
 
-        {/* Independent Clarity Summary Card */}
-        <Surface tone="surface" style={styles.summaryCard}>
-          <View style={styles.summaryHeader}>
-            <View>
-              <AppText variant="label" tone="muted">
-                INDEPENDENT CLARITY
-              </AppText>
-              <View style={styles.scoreRow}>
-                <AppText variant="stat" tone="primary">
-                  {clarityScore}%
-                </AppText>
-                {gainPct > 0 ? (
-                  <View style={styles.gainBadge}>
-                    <AppText variant="label" tone="inverse">
-                      +{gainPct}% SHARPER
-                    </AppText>
-                  </View>
-                ) : null}
-              </View>
-            </View>
-
-            <View
-              style={[
-                styles.quotaBadge,
-                timeline?.is_lifetime_pro && styles.proBadge,
-              ]}
-            >
-              <AppText
-                variant="label"
-                tone={timeline?.is_lifetime_pro ? 'inverse' : 'secondary'}
-              >
-                {timeline?.is_lifetime_pro
-                  ? 'LIFETIME PRO'
-                  : `${freeLeft}/${timeline?.weekly_free_limit ?? 2} FREE / WK`}
-              </AppText>
-            </View>
+        {/* Bauhaus Section Header Banner */}
+        <View style={styles.sectionBanner}>
+          <View style={styles.sectionBannerCopy}>
+            <AppText variant="label" style={styles.bannerEyebrow}>
+              SECTION 1 · COGNITIVE FITNESS
+            </AppText>
+            <AppText variant="sectionHeading" tone="inverse">
+              Break AI Autopilot
+            </AppText>
+            <AppText variant="supporting" style={styles.bannerSub}>
+              Clarity {clarityScore}%
+              {gainPct > 0 ? ` (+${gainPct}% sharper)` : ''} ·{' '}
+              {isPro ? 'Unlimited daily workouts' : '2 free / week'}
+            </AppText>
           </View>
+          <View style={styles.bannerRightCircle}>
+            <AppText variant="cardHeading" tone="primary">
+              {timeline?.completed_stages_count ?? 0}/{stages.length || 5}
+            </AppText>
+          </View>
+        </View>
 
-          <ProgressBar progress={clarityScore / 100} height={8} />
-
-          <AppText variant="supporting" tone="secondary">
-            {timeline?.is_lifetime_pro
-              ? 'Unlimited daily rewiring unlocked for life.'
-              : '2 free workouts/week maintains. Daily practice rewires.'}
-          </AppText>
-        </Surface>
-
-        {/* Post-Stage-3 Paywall Nudge Banner (Phase 4 connects Stripe Checkout) */}
+        {/* Post-Stage-3 Paywall Nudge */}
         {timeline?.should_show_paywall ? (
           <Surface tone="stone" style={styles.paywallBanner}>
             <View style={styles.paywallRow}>
-              <NoodleBadge size={64} />
+              <NoodleBadge size={60} />
               <View style={styles.flex}>
                 <AppText variant="label" tone="cobalt">
                   DON’T LOSE YOUR MOMENTUM
                 </AppText>
                 <AppText variant="cardHeading">
-                  You’re already +{gainPct}% sharper across 3 stages.
-                </AppText>
-                <AppText variant="supporting" tone="secondary">
-                  Pay once ($29). Think for life — unlock Stages 4+ and every
-                  future exercise as AI evolves.
+                  Already +{gainPct}% sharper across 3 stages.
                 </AppText>
               </View>
             </View>
@@ -199,14 +171,7 @@ export default function TimelineHomeScreen() {
           </Surface>
         ) : null}
 
-        {/* Section Header */}
-        <View style={styles.pathHeader}>
-          <AppText variant="sectionHeading">Your Rewire Path</AppText>
-          <AppText variant="supporting" tone="secondary">
-            Complete each stage in order to strengthen independent thinking.
-          </AppText>
-        </View>
-
+        {/* Winding Bauhaus Journey Map */}
         {loading && !timeline ? (
           <View style={styles.loadingBox}>
             <ActivityIndicator size="large" color={colors.brand.cobalt} />
@@ -223,127 +188,157 @@ export default function TimelineHomeScreen() {
             />
           </Surface>
         ) : (
-          <View style={styles.timelineList}>
-            {(timeline?.stages ?? []).map((stage, index) => {
+          <View style={styles.mapCanvas}>
+            {/* Decorative Bauhaus Winding SVG Road */}
+            <View style={styles.svgRoadLayer} pointerEvents="none">
+              <Svg width="100%" height={stages.length * 146} viewBox="0 0 320 730">
+                {/* Warm Stone Bauhaus Road */}
+                <Path
+                  d="M 160 40 C 160 110, 75 110, 75 185 C 75 260, 245 260, 245 335 C 245 410, 80 410, 80 485 C 80 560, 160 560, 160 650"
+                  stroke={colors.brand.stone}
+                  strokeWidth={34}
+                  strokeLinecap="round"
+                  fill="none"
+                />
+                {/* Crisp Cream Dashed Centerline */}
+                <Path
+                  d="M 160 40 C 160 110, 75 110, 75 185 C 75 260, 245 260, 245 335 C 245 410, 80 410, 80 485 C 80 560, 160 560, 160 650"
+                  stroke={colors.brand.cream}
+                  strokeWidth={3}
+                  strokeDasharray="8 10"
+                  strokeLinecap="round"
+                  fill="none"
+                />
+                {/* Minimal Bauhaus Geometric Accent Dots */}
+                <Circle cx={275} cy={135} r={10} fill={colors.brand.mustard} opacity={0.45} />
+                <Circle cx={42} cy={320} r={12} fill={colors.brand.vermilion} opacity={0.35} />
+                <Circle cx={278} cy={510} r={9} fill={colors.brand.cobalt} opacity={0.35} />
+              </Svg>
+            </View>
+
+            {/* Noodle Cheerleader tucked beside the path */}
+            <View style={styles.noodleFloater}>
+              <NoodleBadge size={66} />
+              <View style={styles.speechBubble}>
+                <AppText variant="caption" tone="primary">
+                  {currentStage
+                    ? `Stage ${currentStage.stage_number} is up!`
+                    : 'All stages cleared!'}
+                </AppText>
+              </View>
+            </View>
+
+            {/* Stage Medallions */}
+            {stages.map((stage, index) => {
+              const align = NODE_ALIGNMENTS[index % NODE_ALIGNMENTS.length];
               const pillarColor = PILLAR_COLORS[stage.pillar];
               const isCompleted = stage.status === 'completed';
               const isCurrent = stage.status === 'current';
               const isProLocked = stage.status === 'pro_locked';
               const isLocked = stage.status === 'locked' || isProLocked;
-              const offsetX = STAGGER_OFFSETS[index % STAGGER_OFFSETS.length];
+              const stars = getStars(stage.best_score);
 
               return (
-                <View key={stage.stage_number} style={styles.stageRowWrapper}>
-                  {/* Vertical Connector Line */}
-                  {index > 0 ? (
-                    <View
-                      style={[
-                        styles.connectorLine,
-                        isCompleted || isCurrent
-                          ? styles.connectorActive
-                          : styles.connectorMuted,
-                      ]}
-                    />
-                  ) : null}
-
+                <View
+                  key={stage.stage_number}
+                  style={[
+                    styles.nodeRow,
+                    align === 'left' && styles.alignLeft,
+                    align === 'right' && styles.alignRight,
+                    align === 'center' && styles.alignCenter,
+                  ]}
+                >
                   <Pressable
                     onPress={() => handleStagePress(stage)}
                     disabled={stage.status === 'locked'}
                     accessibilityRole="button"
                     accessibilityLabel={`Stage ${stage.stage_number}: ${stage.title}`}
                     style={({ pressed }) => [
-                      styles.stageCard,
-                      isCurrent && styles.stageCardCurrent,
-                      isLocked && styles.stageCardLocked,
-                      pressed && stage.status !== 'locked' && styles.stageCardPressed,
+                      styles.medallionWrap,
+                      pressed && stage.status !== 'locked' && styles.pressed,
                     ]}
                   >
-                    {/* Left Geometric Bauhaus Node */}
+                    {/* 3-Star Mastery Row */}
+                    <View style={styles.starsRow}>
+                      {[1, 2, 3].map((n) => (
+                        <Star
+                          key={n}
+                          size={15}
+                          color={
+                            n <= stars ? colors.brand.mustard : colors.border.default
+                          }
+                          fill={
+                            n <= stars ? colors.brand.mustard : 'transparent'
+                          }
+                          strokeWidth={2.2}
+                        />
+                      ))}
+                    </View>
+
+                    {/* Outer Ring for Current Active Stage */}
                     <View
                       style={[
-                        styles.nodeColumn,
-                        { transform: [{ translateX: offsetX * 0.15 }] },
+                        styles.medallionRing,
+                        isCurrent && styles.medallionRingActive,
                       ]}
                     >
                       <View
                         style={[
-                          styles.nodeCircle,
+                          styles.medallionCircle,
                           {
                             backgroundColor: isLocked
                               ? colors.brand.stone
                               : isCompleted
                                 ? colors.feedback.success
                                 : pillarColor,
-                            borderColor: isCurrent
-                              ? colors.brand.ink
-                              : 'transparent',
                           },
                         ]}
                       >
                         {isCompleted ? (
-                          <Check size={22} color={colors.text.inverse} strokeWidth={2.8} />
+                          <Check
+                            size={28}
+                            color={colors.text.inverse}
+                            strokeWidth={3}
+                          />
                         ) : isLocked ? (
-                          <Lock size={19} color={colors.text.muted} strokeWidth={2.2} />
+                          <Lock
+                            size={24}
+                            color={colors.text.muted}
+                            strokeWidth={2.2}
+                          />
                         ) : (
                           <Play
-                            size={20}
+                            size={26}
                             color={
                               stage.pillar === 'logic'
                                 ? colors.brand.ink
                                 : colors.text.inverse
                             }
-                            strokeWidth={2.4}
+                            strokeWidth={2.5}
                           />
                         )}
                       </View>
-                      <AppText variant="label" tone="muted">
-                        S{stage.stage_number}
-                      </AppText>
                     </View>
 
-                    {/* Stage Content */}
-                    <View style={styles.stageBody}>
-                      <View style={styles.stageMetaRow}>
-                        <AppText
-                          variant="label"
-                          style={{
-                            color: isLocked ? colors.text.muted : pillarColor,
-                          }}
-                        >
-                          {isProLocked
-                            ? 'LIFETIME VAULT'
-                            : PILLAR_LABELS[stage.pillar]}
-                        </AppText>
-                        <AppText variant="caption" tone="muted">
-                          {stage.duration_label} · +{stage.xp_reward} XP
-                        </AppText>
-                      </View>
-
+                    {/* Compact Editorial Stage Label */}
+                    <View style={styles.nodeLabelCard}>
                       <AppText
-                        variant="cardHeading"
+                        variant="label"
+                        style={{
+                          color: isLocked ? colors.text.muted : pillarColor,
+                        }}
+                      >
+                        STAGE {stage.stage_number}
+                        {isProLocked ? ' · PRO' : ''}
+                      </AppText>
+                      <AppText
+                        variant="caption"
                         tone={isLocked ? 'muted' : 'primary'}
+                        style={styles.nodeTitle}
+                        numberOfLines={2}
                       >
                         {stage.title}
                       </AppText>
-                      <AppText variant="supporting" tone="secondary">
-                        {stage.subtitle}
-                      </AppText>
-
-                      {isCurrent ? (
-                        <View style={styles.startPill}>
-                          <AppText variant="label" tone="inverse">
-                            START STAGE {stage.stage_number} →
-                          </AppText>
-                        </View>
-                      ) : isCompleted && stage.best_score !== null ? (
-                        <AppText variant="caption" tone="success">
-                          Completed · Best score {stage.best_score}% (Tap to replay)
-                        </AppText>
-                      ) : isProLocked ? (
-                        <AppText variant="caption" tone="cobalt">
-                          Unlock with Lifetime Pro ($29)
-                        </AppText>
-                      ) : null}
                     </View>
                   </Pressable>
                 </View>
@@ -366,7 +361,7 @@ const styles = StyleSheet.create({
   },
   container: {
     paddingHorizontal: layout.screenPaddingX,
-    paddingTop: spacing.base,
+    paddingTop: spacing.sm,
     paddingBottom: spacing['3xl'],
     gap: spacing.lg,
   },
@@ -378,63 +373,62 @@ const styles = StyleSheet.create({
   topMetrics: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
   metricChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
     backgroundColor: colors.background.surface,
     borderWidth: 1,
     borderColor: colors.border.default,
     borderRadius: radius.full,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
   },
-  logoutBtn: {
-    padding: 6,
-  },
-  summaryCard: {
-    gap: spacing.md,
-  },
-  summaryHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  scoreRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginTop: 2,
-  },
-  gainBadge: {
-    backgroundColor: colors.feedback.success,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+  planChip: {
+    backgroundColor: colors.brand.mustard,
     borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
   },
-  quotaBadge: {
-    backgroundColor: colors.background.secondary,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: radius.full,
-  },
-  proBadge: {
+  planChipPro: {
     backgroundColor: colors.brand.cobalt,
   },
+  sectionBanner: {
+    backgroundColor: colors.brand.cobalt,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  sectionBannerCopy: {
+    flex: 1,
+    gap: 3,
+  },
+  bannerEyebrow: {
+    color: colors.brand.mustard,
+  },
+  bannerSub: {
+    color: colors.interactive.primarySubtle,
+  },
+  bannerRightCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.full,
+    backgroundColor: colors.brand.cream,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   paywallBanner: {
-    gap: spacing.base,
+    gap: spacing.md,
   },
   paywallRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-  },
-  pathHeader: {
-    gap: spacing.xs,
-    marginTop: spacing.xs,
   },
   loadingBox: {
     paddingVertical: spacing['3xl'],
@@ -443,74 +437,92 @@ const styles = StyleSheet.create({
   errorBox: {
     gap: spacing.md,
   },
-  timelineList: {
-    gap: 0,
+  mapCanvas: {
+    position: 'relative',
+    paddingVertical: spacing.sm,
+    gap: spacing.xl,
   },
-  stageRowWrapper: {
-    alignItems: 'stretch',
+  svgRoadLayer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
-  connectorLine: {
-    width: 3,
-    height: 18,
-    marginLeft: 43,
+  noodleFloater: {
+    position: 'absolute',
+    right: 4,
+    top: 168,
+    alignItems: 'center',
+    gap: 4,
+    zIndex: 2,
   },
-  connectorActive: {
-    backgroundColor: colors.brand.cobalt,
-  },
-  connectorMuted: {
-    backgroundColor: colors.border.default,
-  },
-  stageCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.base,
+  speechBubble: {
     backgroundColor: colors.background.surface,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: colors.border.default,
-    borderRadius: radius.lg,
-    padding: spacing.base,
+    borderRadius: radius.md,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
   },
-  stageCardCurrent: {
-    borderColor: colors.brand.cobalt,
-    borderWidth: 2,
+  nodeRow: {
+    width: '100%',
+    zIndex: 3,
   },
-  stageCardLocked: {
-    opacity: 0.72,
-    backgroundColor: colors.background.primary,
+  alignCenter: {
+    alignItems: 'center',
   },
-  stageCardPressed: {
-    transform: [{ scale: 0.99 }],
+  alignLeft: {
+    alignItems: 'flex-start',
+    paddingLeft: 18,
   },
-  nodeColumn: {
+  alignRight: {
+    alignItems: 'flex-end',
+    paddingRight: 18,
+  },
+  medallionWrap: {
     alignItems: 'center',
     gap: 6,
-    width: 54,
+    width: 150,
   },
-  nodeCircle: {
-    width: 52,
-    height: 52,
+  pressed: {
+    transform: [{ scale: 0.97 }],
+  },
+  starsRow: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  medallionRing: {
+    padding: 5,
     borderRadius: radius.full,
-    borderWidth: 2,
+    borderWidth: 3,
+    borderColor: 'transparent',
+  },
+  medallionRingActive: {
+    borderColor: colors.brand.cobalt,
+    backgroundColor: colors.background.primary,
+  },
+  medallionCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: colors.brand.ink,
   },
-  stageBody: {
-    flex: 1,
-    gap: 5,
-  },
-  stageMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.xs,
-    flexWrap: 'wrap',
-  },
-  startPill: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.brand.cobalt,
-    paddingHorizontal: spacing.md,
+  nodeLabelCard: {
+    backgroundColor: colors.background.surface,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    borderRadius: radius.md,
+    paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: radius.full,
-    marginTop: spacing.xs,
+    alignItems: 'center',
+    width: '100%',
+  },
+  nodeTitle: {
+    textAlign: 'center',
+    marginTop: 2,
   },
 });

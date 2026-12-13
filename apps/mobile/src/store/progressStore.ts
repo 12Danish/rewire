@@ -4,8 +4,10 @@ import {
   CompleteStageResponse,
   DiagnosticProfileResponse,
   DiagnosticSubmitPayload,
+  StatsResponse,
   TimelineResponse,
   completeStageApi,
+  fetchStatsApi,
   fetchTimelineApi,
   submitDiagnosticApi,
 } from '@/api/client';
@@ -14,6 +16,7 @@ import { useAuthStore } from '@/store/authStore';
 interface ProgressState {
   diagnostic: DiagnosticProfileResponse | null;
   timeline: TimelineResponse | null;
+  stats: StatsResponse | null;
   lastCompletion: CompleteStageResponse | null;
   loading: boolean;
   error: string | null;
@@ -22,6 +25,7 @@ interface ProgressState {
     payload: DiagnosticSubmitPayload
   ) => Promise<DiagnosticProfileResponse>;
   loadTimeline: () => Promise<void>;
+  loadStats: () => Promise<void>;
   completeStage: (
     stageNumber: number,
     score: number
@@ -32,6 +36,7 @@ interface ProgressState {
 export const useProgressStore = create<ProgressState>((set) => ({
   diagnostic: null,
   timeline: null,
+  stats: null,
   lastCompletion: null,
   loading: false,
   error: null,
@@ -69,6 +74,18 @@ export const useProgressStore = create<ProgressState>((set) => ({
     }
   },
 
+  loadStats: async () => {
+    const token = useAuthStore.getState().token;
+    if (!token) return;
+
+    try {
+      const stats = await fetchStatsApi(token);
+      set({ stats });
+    } catch {
+      // non-blocking
+    }
+  },
+
   completeStage: async (stageNumber, score) => {
     const token = useAuthStore.getState().token;
     if (!token) throw new Error('Not authenticated');
@@ -76,8 +93,11 @@ export const useProgressStore = create<ProgressState>((set) => ({
     set({ loading: true, error: null });
     try {
       const result = await completeStageApi(token, stageNumber, score);
-      const timeline = await fetchTimelineApi(token);
-      set({ lastCompletion: result, timeline, loading: false });
+      const [timeline, stats] = await Promise.all([
+        fetchTimelineApi(token),
+        fetchStatsApi(token),
+      ]);
+      set({ lastCompletion: result, timeline, stats, loading: false });
       return result;
     } catch (err) {
       const message =
@@ -91,6 +111,7 @@ export const useProgressStore = create<ProgressState>((set) => ({
     set({
       diagnostic: null,
       timeline: null,
+      stats: null,
       lastCompletion: null,
       error: null,
     }),

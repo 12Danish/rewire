@@ -119,6 +119,32 @@ export interface BillingStatusResponse {
   amount_cents: number;
 }
 
+export interface DailyXpPoint {
+  date: string;
+  day_label: string;
+  xp: number;
+}
+
+export interface PillarStat {
+  pillar: 'focus' | 'logic' | 'synthesis';
+  label: string;
+  score: number;
+}
+
+export interface StatsResponse {
+  email: string;
+  member_since: string;
+  is_lifetime_pro: boolean;
+  clarity_score: number;
+  total_xp: number;
+  total_workouts: number;
+  current_streak: number;
+  longest_streak: number;
+  checkin_dates: string[];
+  weekly_xp: DailyXpPoint[];
+  pillar_stats: PillarStat[];
+}
+
 export async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
@@ -258,4 +284,8 @@ export function fetchBillingStatusApi(
     { method: 'GET' },
     token
   );
+}
+
+export function fetchStatsApi(token: string): Promise<StatsResponse> {
+  return apiFetch<StatsResponse>('/progress/stats', { method: 'GET' }, token);
 }
