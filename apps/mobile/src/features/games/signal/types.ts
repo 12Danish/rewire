@@ -40,6 +40,30 @@ export function computeSignalXp(accuracyPct: number): number {
   return Math.max(40, Math.round(SIGNAL_STAGE_BASE_XP * (0.5 + 0.5 * (clamped / 100))));
 }
 
+export function parseGuestSignalResult(
+  json: string | null
+): GuestSignalResult | null {
+  if (!json) return null;
+  try {
+    const parsed = JSON.parse(json) as Partial<GuestSignalResult>;
+    if (
+      parsed &&
+      parsed.exerciseId === 'signal' &&
+      typeof parsed.attemptId === 'string' &&
+      typeof parsed.roundsCorrect === 'number' &&
+      typeof parsed.roundsTotal === 'number' &&
+      typeof parsed.accuracyPct === 'number' &&
+      typeof parsed.durationMs === 'number' &&
+      typeof parsed.provisionalXp === 'number'
+    ) {
+      return parsed as GuestSignalResult;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Generates an RFC-4122 v4 UUID string without requiring native crypto globals,
  * compatible with iOS, Android, Expo Web, and FastAPI Pydantic UUID validation.
