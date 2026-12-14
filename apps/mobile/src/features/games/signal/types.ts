@@ -37,6 +37,7 @@ export const SIGNAL_STAGE_BASE_XP = 120;
 
 export function computeSignalXp(accuracyPct: number): number {
   const clamped = Math.max(0, Math.min(100, accuracyPct));
+  if (clamped <= 0) return 0;
   return Math.max(40, Math.round(SIGNAL_STAGE_BASE_XP * (0.5 + 0.5 * (clamped / 100))));
 }
 

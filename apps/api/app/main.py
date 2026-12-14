@@ -13,7 +13,7 @@ from app.routers.progress import router as progress_router
 app = FastAPI(
     title="rewire. API",
     version="0.1.0",
-    description="Backend API for rewire. — The art of thinking.",
+    description="Backend API for rewire.: The art of thinking.",
 )
 
 app.add_middleware(

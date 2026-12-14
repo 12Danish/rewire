@@ -30,6 +30,7 @@ interface StagePreviewSheetProps {
   onStartExercise: (stageNumber: number) => void;
   onUnlockPro: () => void;
   onGuestAuth: () => void;
+  onReplayGuestStage1?: () => void;
 }
 
 export function StagePreviewSheet({
@@ -39,6 +40,7 @@ export function StagePreviewSheet({
   onStartExercise,
   onUnlockPro,
   onGuestAuth,
+  onReplayGuestStage1,
 }: StagePreviewSheetProps) {
   const reducedMotion = Boolean(useReducedMotion());
   const backdropOpacity = useSharedValue(0);
@@ -223,21 +225,56 @@ export function StagePreviewSheet({
                 <AppText variant="caption" tone="secondary">
                   {stars === 3
                     ? 'Mastered! Feel free to replay anytime.'
-                    : 'Completed — replay to sharpen your best score.'}
+                    : 'Completed! Replay to sharpen your best score.'}
                 </AppText>
               </View>
             ) : null}
 
             {/* Contextual Restrictions / CTA */}
-            {isGuest ? (
-              <View style={styles.ctaGroup}>
-                <AppText variant="supporting" tone="secondary">
-                  {isCompleted
-                    ? 'Save your Stage 1 result with your email to unlock Stage 2 and keep your XP.'
-                    : 'Create your free account or sign in to save Stage 1 and continue along the path.'}
-                </AppText>
-                <Button label="Save progress & continue →" onPress={onGuestAuth} />
-              </View>
+            {isGuest && stage.stage_number === 1 ? (
+              isCompleted ? (
+                <View style={styles.ctaGroup}>
+                  <AppText variant="supporting" tone="secondary">
+                    You earned {stars}/3 stars on Signal. Replay anytime to aim
+                    for 3 stars, or save your progress to continue.
+                  </AppText>
+                  <Button
+                    label="Replay Stage 1"
+                    variant="secondary"
+                    onPress={onReplayGuestStage1 ?? (() => onStartExercise(1))}
+                  />
+                  <Button label="Save progress & continue →" onPress={onGuestAuth} />
+                </View>
+              ) : (
+                <View style={styles.ctaGroup}>
+                  <AppText variant="supporting" tone="secondary">
+                    Get at least 1 answer right to earn a star and complete Stage
+                    1.
+                  </AppText>
+                  <Button
+                    label="Try Stage 1 again →"
+                    onPress={onReplayGuestStage1 ?? (() => onStartExercise(1))}
+                  />
+                </View>
+              )
+            ) : isGuest ? (
+              isLocked ? (
+                <View style={styles.ctaGroup}>
+                  <AppText variant="supporting" tone="secondary">
+                    Complete Stage {Math.max(1, stage.stage_number - 1)} first to
+                    unlock this stage.
+                  </AppText>
+                  <Button label="Got it" variant="secondary" onPress={onClose} />
+                </View>
+              ) : (
+                <View style={styles.ctaGroup}>
+                  <AppText variant="supporting" tone="secondary">
+                    Create your free account or sign in to save Stage 1 and
+                    unlock Stage {stage.stage_number}.
+                  </AppText>
+                  <Button label="Save progress & continue →" onPress={onGuestAuth} />
+                </View>
+              )
             ) : isCurrent ? (
               <Button
                 label="Start challenge →"
@@ -252,10 +289,10 @@ export function StagePreviewSheet({
             ) : isProLocked ? (
               <View style={styles.ctaGroup}>
                 <AppText variant="supporting" tone="secondary">
-                  Stages 4 and 5 require Lifetime Pro. One-time $29 unlock — zero
-                  subscriptions.
+                  Stages 4 and 5 require Lifetime Pro. One-time $29 unlock with
+                  zero subscriptions.
                 </AppText>
-                <Button label="Unlock Lifetime Pro — $29" onPress={onUnlockPro} />
+                <Button label="Unlock Lifetime Pro ($29)" onPress={onUnlockPro} />
               </View>
             ) : (
               <View style={styles.ctaGroup}>

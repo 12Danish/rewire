@@ -94,7 +94,7 @@ async def create_checkout_session(
                         "currency": "usd",
                         "unit_amount": settings.stripe_lifetime_price_cents,
                         "product_data": {
-                            "name": "rewire. — Lifetime Pro",
+                            "name": "rewire. Lifetime Pro",
                             "description": "Pay once. Think for life. Unlimited daily cognitive workouts & all future stages.",
                         },
                     },
@@ -254,7 +254,7 @@ async def checkout_return_page(
         headline = (
             "Lifetime Pro unlocked."
             if unlocked
-            else "Payment received — return to rewire."
+            else "Payment received. Return to rewire."
         )
         body = "Switch back to the <strong>rewire.</strong> app now. Stages 4+ and unlimited daily workouts are unlocked for life."
         badge_bg = "#287A50"
@@ -270,7 +270,7 @@ async def checkout_return_page(
     <html>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>rewire. — Checkout</title>
+        <title>rewire. Checkout</title>
       </head>
       <body style="margin:0;background:#F5F0E6;font-family:Arial,Helvetica,sans-serif;color:#171717;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;">
         <div style="max-width:420px;width:100%;background:#FAF7EF;border:1.5px solid #D8D3C8;border-radius:16px;padding:32px;box-sizing:border-box;">

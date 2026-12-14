@@ -193,6 +193,12 @@ export async function apiFetch<T>(
   }
 
   if (!response.ok) {
+    if (response.status === 502 || response.status === 503 || response.status === 504) {
+      throw new Error(
+        `Cannot reach rewire. API (${response.status}). Restart FastAPI & the API tunnel, then try again.`
+      );
+    }
+
     let message = response.statusText || `Request failed (${response.status})`;
     try {
       const data = await response.json();

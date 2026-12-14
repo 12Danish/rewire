@@ -84,7 +84,7 @@ export default function VerifyCodeScreen() {
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
           contentContainerStyle={styles.container}
@@ -199,10 +199,10 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     paddingHorizontal: layout.screenPaddingX,
-    paddingTop: spacing.base,
-    paddingBottom: spacing['2xl'],
-    justifyContent: 'space-between',
-    gap: spacing.xl,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xl,
+    justifyContent: 'flex-start',
+    gap: spacing.lg,
   },
   topBar: {
     flexDirection: 'row',
@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   content: {
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   devBanner: {
     flexDirection: 'row',
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   form: {
-    marginTop: spacing.sm,
+    marginTop: spacing.xs,
   },
   codeInput: {
     fontSize: 26,
@@ -229,6 +229,6 @@ const styles = StyleSheet.create({
   },
   footer: {
     gap: spacing.sm,
-    paddingTop: spacing.base,
+    paddingTop: spacing.xs,
   },
 });

@@ -59,12 +59,13 @@ export function getStageMeta(
 
 /**
  * Star rating thresholds:
+ * null or <= 0% -> 0 stars (stage not passed)
  * >= 75% -> 3 stars
  * 31%..74% -> 2 stars
- * <= 30% (completed) -> 1 star
+ * 1%..30% -> 1 star
  */
 export function getStars(bestScore: number | null): number {
-  if (bestScore === null) return 0;
+  if (bestScore === null || bestScore <= 0) return 0;
   if (bestScore >= 75) return 3;
   if (bestScore > 30) return 2;
   return 1;

@@ -28,7 +28,7 @@ const QUESTIONS: QuestionSpec[] = [
     tag: 'QUESTION 1 OF 4',
     prompt: 'How often do you ask AI before thinking it through yourself?',
     options: [
-      { value: 'daily_heavy', label: 'Almost everything', sublabel: 'Emails, outlines, decisions — AI is my default' },
+      { value: 'daily_heavy', label: 'Almost everything', sublabel: 'Emails, outlines, decisions: AI is my default' },
       { value: 'several_times', label: 'Several times a day', sublabel: 'Whenever I hit mild friction' },
       { value: 'occasional', label: 'A few times a week', sublabel: 'Mostly for brainstorming or edits' },
       { value: 'rarely', label: 'Rarely', sublabel: 'I usually draft solo first' },

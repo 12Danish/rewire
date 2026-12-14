@@ -37,6 +37,7 @@ export default function ExercisePlayerScreen() {
   const [checked, setChecked] = useState(false);
   const [correctCount, setCorrectCount] = useState(0);
   const [combo, setCombo] = useState(0);
+  const [retryKey, setRetryKey] = useState(0);
   const [signalSummary, setSignalSummary] = useState<{
     correct: number;
     total: number;
@@ -69,16 +70,28 @@ export default function ExercisePlayerScreen() {
       return;
     }
 
-    const finalScore = Math.max(
-      50,
-      Math.round((correctCount / rounds.length) * 100)
-    );
+    const finalScore = Math.round((correctCount / rounds.length) * 100);
     try {
       const completion = await completeStage(stageNumber, finalScore);
+      if (getStars(completion.score) > 0) {
+        soundController.play('exercise_complete');
+        void triggerSuccessHaptic();
+      }
       setResult(completion);
     } catch {
       // error stored in progressStore
     }
+  };
+
+  const handleRetryStage = () => {
+    setRoundIdx(0);
+    setSelectedId(null);
+    setChecked(false);
+    setCorrectCount(0);
+    setCombo(0);
+    setSignalSummary(null);
+    setResult(null);
+    setRetryKey((k) => k + 1);
   };
 
   const handleSignalComplete = async (signalRes: GuestSignalResult) => {
@@ -88,8 +101,10 @@ export default function ExercisePlayerScreen() {
     });
     try {
       const completion = await completeStage(1, signalRes.accuracyPct);
-      soundController.play('exercise_complete');
-      void triggerSuccessHaptic();
+      if (getStars(signalRes.accuracyPct) > 0) {
+        soundController.play('exercise_complete');
+        void triggerSuccessHaptic();
+      }
       setResult(completion);
     } catch {
       // error stored in progressStore
@@ -100,6 +115,7 @@ export default function ExercisePlayerScreen() {
     const shownCorrect = signalSummary ? signalSummary.correct : correctCount;
     const shownTotal = signalSummary ? signalSummary.total : rounds.length;
     const earnedStars = getStars(result.score);
+    const passed = earnedStars > 0;
 
     return (
       <SafeAreaView style={styles.safeArea}>
@@ -109,9 +125,9 @@ export default function ExercisePlayerScreen() {
         >
           <View style={styles.topRow}>
             <Wordmark size="standard" />
-            <View style={styles.completePill}>
+            <View style={passed ? styles.completePill : styles.retryPill}>
               <AppText variant="label" tone="inverse">
-                STAGE {stageNumber} COMPLETE
+                {passed ? `STAGE ${stageNumber} COMPLETE` : 'TRY AGAIN'}
               </AppText>
             </View>
           </View>
@@ -119,18 +135,24 @@ export default function ExercisePlayerScreen() {
           <View style={styles.victoryBody}>
             <View style={styles.victoryHero}>
               <NoodleBadge size={96} />
-              <StarRewardBurst stars={earnedStars} size={42} />
+              <StarRewardBurst stars={earnedStars} size={42} animate={passed} />
             </View>
-            <AppText variant="pageHeading">Independent thinking, unlocked.</AppText>
+            <AppText variant="pageHeading">
+              {passed ? 'Independent thinking, unlocked.' : 'No stars earned yet.'}
+            </AppText>
             <AppText variant="body" tone="secondary">
-              You earned {formatStarLabel(earnedStars)} on {exerciseSet.title} (
-              {shownCorrect}/{shownTotal} sharp calls).
+              {passed
+                ? `You earned ${formatStarLabel(earnedStars)} on ${exerciseSet.title} (${shownCorrect}/${shownTotal} sharp calls).`
+                : `You got 0/${shownTotal} right on ${exerciseSet.title}. Earn at least 1 star to complete this stage and unlock the next one.`}
             </AppText>
 
             <Surface tone="surface" style={styles.resultCard}>
               <View style={styles.resultRow}>
                 <View style={styles.resultStat}>
-                  <AppText variant="stat" tone="cobalt">
+                  <AppText
+                    variant="stat"
+                    tone={passed ? 'cobalt' : 'muted'}
+                  >
                     +{result.points_earned}
                   </AppText>
                   <AppText variant="caption" tone="muted">
@@ -139,23 +161,26 @@ export default function ExercisePlayerScreen() {
                 </View>
                 <View style={styles.divider} />
                 <View style={styles.resultStat}>
-                  <AppText variant="stat" tone="success">
-                    {result.clarity_score}%
+                  <AppText
+                    variant="stat"
+                    tone={passed ? 'success' : 'error'}
+                  >
+                    {earnedStars}/3
                   </AppText>
                   <AppText variant="caption" tone="muted">
-                    Clarity (+{result.mental_power_gain_pct}%)
+                    Stars earned
                   </AppText>
                 </View>
               </View>
             </Surface>
 
-            {result.should_show_paywall ? (
+            {passed && result.should_show_paywall ? (
               <Surface tone="stone" style={styles.paywallTeaser}>
                 <AppText variant="label" tone="cobalt">
                   3 STAGES COMPLETED
                 </AppText>
                 <AppText variant="cardHeading">
-                  You’re already +{result.mental_power_gain_pct}% sharper — don’t
+                  You’re already +{result.mental_power_gain_pct}% sharper. Don’t
                   stop now.
                 </AppText>
                 <AppText variant="supporting" tone="secondary">
@@ -167,10 +192,22 @@ export default function ExercisePlayerScreen() {
           </View>
 
           <View style={styles.victoryFooter}>
-            {result.should_show_paywall ? (
+            {!passed ? (
               <>
                 <Button
-                  label="Unlock Lifetime Pro — $29"
+                  label={`Try Stage ${stageNumber} again`}
+                  onPress={handleRetryStage}
+                />
+                <Button
+                  label="Back to my path"
+                  variant="ghost"
+                  onPress={() => router.replace('/(main)/home')}
+                />
+              </>
+            ) : result.should_show_paywall ? (
+              <>
+                <Button
+                  label="Unlock Lifetime Pro ($29)"
                   onPress={() => router.replace('/paywall')}
                 />
                 <Button
@@ -194,6 +231,7 @@ export default function ExercisePlayerScreen() {
   if (stageNumber === 1) {
     return (
       <SignalGame
+        key={`stage1-${retryKey}`}
         mode="stage"
         onExit={() => router.back()}
         onComplete={handleSignalComplete}
@@ -251,7 +289,7 @@ export default function ExercisePlayerScreen() {
               {checked
                 ? isCorrect
                   ? 'Sharp catch! That’s independent thinking.'
-                  : 'Good try — spot the pattern below.'
+                  : 'Good try! Spot the pattern below.'
                 : currentRound.noodlePrompt}
             </AppText>
           </View>
@@ -434,6 +472,12 @@ const styles = StyleSheet.create({
   },
   completePill: {
     backgroundColor: colors.feedback.success,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+  },
+  retryPill: {
+    backgroundColor: colors.feedback.error,
     paddingHorizontal: spacing.md,
     paddingVertical: 5,
     borderRadius: radius.full,

@@ -65,7 +65,7 @@ export default function BaselineRevealScreen() {
             </View>
             <ProgressBar progress={score / 100} height={10} />
             <AppText variant="supporting" tone="secondary">
-              Self-reported baseline — watch this climb as you move through
+              Self-reported baseline. Watch this climb as you move through
               your stages.
             </AppText>
           </Surface>

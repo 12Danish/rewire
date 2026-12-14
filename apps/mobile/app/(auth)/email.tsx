@@ -75,7 +75,7 @@ export default function EmailScreen() {
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
           contentContainerStyle={styles.container}
@@ -98,16 +98,16 @@ export default function EmailScreen() {
 
           <View style={styles.content}>
             <AppText variant="pageHeading">Enter your email</AppText>
-            <AppText variant="body" tone="secondary">
+            <AppText variant="supporting" tone="secondary">
               No passwords. We’ll send a one-time 6-digit code the first time
-              you join—after that, you’re straight in.
+              you join. After that, you’re straight in.
             </AppText>
 
             <Surface tone="surface" style={styles.noodleRow}>
-              <NoodleBadge size={56} />
+              <NoodleBadge size={44} />
               <AppText variant="supporting" tone="secondary" style={styles.flex}>
                 {hasPendingGuestResult
-                  ? 'Enter your email to save Stage 1 and unlock your personalized path.'
+                  ? 'Save Stage 1 and unlock your personalized path.'
                   : 'Your progress, Clarity Points, and lifetime unlock stay synced to this email.'}
               </AppText>
             </Surface>
@@ -158,10 +158,10 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     paddingHorizontal: layout.screenPaddingX,
-    paddingTop: spacing.base,
-    paddingBottom: spacing['2xl'],
-    justifyContent: 'space-between',
-    gap: spacing.xl,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xl,
+    justifyContent: 'flex-start',
+    gap: spacing.lg,
   },
   topBar: {
     flexDirection: 'row',
@@ -169,18 +169,19 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   content: {
-    gap: spacing.base,
+    gap: spacing.sm,
   },
   noodleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    marginTop: spacing.xs,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.base,
   },
   form: {
-    marginTop: spacing.sm,
+    marginTop: spacing.xs,
   },
   footer: {
-    paddingTop: spacing.base,
+    paddingTop: spacing.xs,
   },
 });

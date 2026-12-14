@@ -56,8 +56,11 @@ export default function GuestJourneyPreviewScreen() {
     return null;
   }, [guestResultJson, dev_preview]);
 
+  const stage1Stars = result ? getStars(result.accuracyPct) : 0;
+  const stage1Passed = stage1Stars > 0;
+
   useEffect(() => {
-    if (!result || promptShownRef.current || selectedStage) return;
+    if (!result || !stage1Passed || promptShownRef.current || selectedStage) return;
 
     const timer = setTimeout(() => {
       if (promptShownRef.current) return;
@@ -68,21 +71,21 @@ export default function GuestJourneyPreviewScreen() {
     }, 1500);
 
     return () => clearTimeout(timer);
-  }, [result, selectedStage]);
+  }, [result, stage1Passed, selectedStage]);
 
   const previewStages: StageNode[] = useMemo(() => {
     if (!result) return [];
     return [
       {
         stage_number: 1,
-        title: 'Signal — Stroop Interference',
+        title: 'Signal: Stroop Interference',
         subtitle: 'Resist autopilot: identify the ink colour, not the word.',
         pillar: 'focus',
         duration_label: '1 min',
         xp_reward: 120,
         requires_pro: false,
-        status: 'completed',
-        best_score: result.accuracyPct,
+        status: stage1Passed ? 'completed' : 'current',
+        best_score: stage1Passed ? result.accuracyPct : null,
       },
       {
         stage_number: 2,
@@ -92,7 +95,7 @@ export default function GuestJourneyPreviewScreen() {
         duration_label: '3 min',
         xp_reward: 180,
         requires_pro: false,
-        status: 'current',
+        status: stage1Passed ? 'current' : 'locked',
         best_score: null,
       },
       {
@@ -129,7 +132,7 @@ export default function GuestJourneyPreviewScreen() {
         best_score: null,
       },
     ];
-  }, [result]);
+  }, [result, stage1Passed]);
 
   if (!result) {
     return <Redirect href="/welcome/signal" />;
@@ -143,6 +146,14 @@ export default function GuestJourneyPreviewScreen() {
     router.push('/(auth)/email');
   };
 
+  const replayStage1 = () => {
+    setShowSavePrompt(false);
+    setSelectedStage(null);
+    soundController.play('button_tap');
+    void triggerLightHaptic();
+    router.replace('/welcome/signal');
+  };
+
   const handleStagePress = (stage: StageNode) => {
     promptShownRef.current = true;
     setShowSavePrompt(false);
@@ -151,10 +162,12 @@ export default function GuestJourneyPreviewScreen() {
     setSelectedStage(stage);
   };
 
+  const displayXp = stage1Passed ? result.provisionalXp : 0;
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <JourneyHeader
-        xp={result.provisionalXp}
+        xp={displayXp}
         isGuest
         onPressSignIn={goToAuth}
       />
@@ -171,11 +184,15 @@ export default function GuestJourneyPreviewScreen() {
           showsVerticalScrollIndicator={false}
         >
           <ChapterProgressBanner
-            completedCount={1}
+            completedCount={stage1Passed ? 1 : 0}
             totalCount={previewStages.length}
-            earnedStars={getStars(result.accuracyPct)}
+            earnedStars={stage1Stars}
             maxStars={previewStages.length * 3}
-            subCopy="Save your progress to unlock Stage 2 and keep your XP."
+            subCopy={
+              stage1Passed
+                ? 'Save your progress to unlock Stage 2 and keep your XP.'
+                : 'Earn at least 1 star on Stage 1 to unlock Stage 2.'
+            }
           />
 
           <JourneyCanvas
@@ -185,23 +202,43 @@ export default function GuestJourneyPreviewScreen() {
           />
 
           <View style={styles.saveCardWrap}>
-            <Surface tone="surface" style={styles.saveCard}>
-              <AppText variant="cardHeading">
-                Save your progress & keep thinking
-              </AppText>
-              <AppText variant="supporting" tone="secondary">
-                Verify your email once to bank your {result.provisionalXp} XP, set
-                your baseline, and step into Stage 2.
-              </AppText>
-              <View style={styles.ctaStack}>
-                <Button label="Save progress & continue →" onPress={goToAuth} />
-                <Button
-                  label="I already have an account"
-                  variant="ghost"
-                  onPress={goToAuth}
-                />
-              </View>
-            </Surface>
+            {stage1Passed ? (
+              <Surface tone="surface" style={styles.saveCard}>
+                <AppText variant="cardHeading">
+                  Save your progress & keep thinking
+                </AppText>
+                <AppText variant="supporting" tone="secondary">
+                  Verify your email once to bank your {result.provisionalXp} XP, set
+                  your baseline, and step into Stage 2.
+                </AppText>
+                <View style={styles.ctaStack}>
+                  <Button label="Save progress & continue →" onPress={goToAuth} />
+                  <Button
+                    label="I already have an account"
+                    variant="ghost"
+                    onPress={goToAuth}
+                  />
+                </View>
+              </Surface>
+            ) : (
+              <Surface tone="surface" style={styles.saveCard}>
+                <AppText variant="cardHeading">
+                  Complete Stage 1 to unlock the path
+                </AppText>
+                <AppText variant="supporting" tone="secondary">
+                  Get at least 1 answer right in Signal to earn your first star and
+                  open Stage 2.
+                </AppText>
+                <View style={styles.ctaStack}>
+                  <Button label="Try Stage 1 again →" onPress={replayStage1} />
+                  <Button
+                    label="I already have an account"
+                    variant="ghost"
+                    onPress={goToAuth}
+                  />
+                </View>
+              </Surface>
+            )}
           </View>
         </ScrollView>
       </View>
@@ -213,10 +250,11 @@ export default function GuestJourneyPreviewScreen() {
         onStartExercise={goToAuth}
         onUnlockPro={goToAuth}
         onGuestAuth={goToAuth}
+        onReplayGuestStage1={replayStage1}
       />
 
       <GuestSaveSheet
-        visible={showSavePrompt}
+        visible={showSavePrompt && stage1Passed}
         xpEarned={result.provisionalXp}
         accuracyPct={result.accuracyPct}
         onContinue={goToAuth}

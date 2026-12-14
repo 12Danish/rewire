@@ -27,7 +27,7 @@ GAIN_PER_STAGE_PCT = 8
 STAGE_CATALOG = [
     {
         "stage_number": 1,
-        "title": "Signal — Stroop Interference",
+        "title": "Signal: Stroop Interference",
         "subtitle": "Resist autopilot: identify the ink colour, not the word.",
         "pillar": "focus",
         "duration_label": "1 min",
@@ -110,7 +110,7 @@ async def get_timeline(
         db, current_user
     )
 
-    completed_numbers = set(best_by_stage.keys())
+    completed_numbers = {num for num, sc in best_by_stage.items() if sc > 0}
     highest_completed = max(completed_numbers, default=0)
 
     stages: list[StageNode] = []
@@ -137,7 +137,7 @@ async def get_timeline(
                 xp_reward=meta["xp_reward"],
                 requires_pro=requires_pro,
                 status=node_status,
-                best_score=best_by_stage.get(num),
+                best_score=best_by_stage.get(num) if num in completed_numbers else None,
             )
         )
 
@@ -185,26 +185,29 @@ async def complete_stage(
             detail="Unlock Lifetime Pro to access Stages 4 and beyond.",
         )
 
-    base_xp = stage_meta["xp_reward"]
-    points_earned = max(40, round(base_xp * (0.5 + 0.5 * (payload.score / 100))))
+    if payload.score <= 0:
+        points_earned = 0
+    else:
+        base_xp = stage_meta["xp_reward"]
+        points_earned = max(40, round(base_xp * (0.5 + 0.5 * (payload.score / 100))))
 
-    attempt = StageAttempt(
-        user_id=current_user.id,
-        stage_number=stage_number,
-        score=payload.score,
-        points_earned=points_earned,
-    )
-    db.add(attempt)
+        attempt = StageAttempt(
+            user_id=current_user.id,
+            stage_number=stage_number,
+            score=payload.score,
+            points_earned=points_earned,
+        )
+        db.add(attempt)
 
-    current_user.clarity_points += points_earned
-    if current_user.streak_days == 0:
-        current_user.streak_days = 1
+        current_user.clarity_points += points_earned
+        if current_user.streak_days == 0:
+            current_user.streak_days = 1
 
-    await db.commit()
-    await db.refresh(current_user)
+        await db.commit()
+        await db.refresh(current_user)
 
     baseline, best_by_stage, _ = await _load_progress_context(db, current_user)
-    completed_numbers = set(best_by_stage.keys())
+    completed_numbers = {num for num, sc in best_by_stage.items() if sc > 0}
     gain_pct = len(completed_numbers) * GAIN_PER_STAGE_PCT
     clarity_score = min(99, baseline + gain_pct)
     should_show_paywall = (
@@ -239,6 +242,18 @@ async def sync_guest_signal(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="duration_ms is implausibly short for completed rounds",
+        )
+
+    if payload.rounds_correct <= 0:
+        return GuestSyncResponse(
+            synced=True,
+            applied=False,
+            reason="not_passed",
+            stage_number=1,
+            score=0,
+            points_awarded=0,
+            total_clarity_points=current_user.clarity_points,
+            streak_days=current_user.streak_days,
         )
 
     existing_res = await db.execute(
@@ -386,7 +401,8 @@ async def get_stats(
         for p, scores in pillar_scores_map.items()
     ]
 
-    gain_pct = len(best_by_stage) * GAIN_PER_STAGE_PCT
+    completed_positive = {num for num, sc in best_by_stage.items() if sc > 0}
+    gain_pct = len(completed_positive) * GAIN_PER_STAGE_PCT
     clarity_score = min(99, baseline + gain_pct)
     member_since = current_user.created_at.strftime("%b %Y")
 

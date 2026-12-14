@@ -26,7 +26,7 @@ export interface StageExerciseSet {
 export const EXERCISE_CATALOG: Record<number, StageExerciseSet> = {
   1: {
     stageNumber: 1,
-    title: 'Signal — Stroop Interference',
+    title: 'Signal: Stroop Interference',
     pillar: 'focus',
     pillarLabel: 'FOCUS & SIGNAL',
     rounds: [
@@ -56,7 +56,7 @@ export const EXERCISE_CATALOG: Record<number, StageExerciseSet> = {
         ],
         correctOptionId: 'a',
         explanation:
-          'Fluent prose often disguises reversed causality. Healthy companies experiment with 4-day weeks — cutting Fridays didn’t magically create product demand.',
+          'Fluent prose often disguises reversed causality. Healthy companies experiment with 4-day weeks, whereas cutting Fridays did not magically create product demand.',
       },
       {
         id: 's1-r2',
@@ -88,7 +88,7 @@ export const EXERCISE_CATALOG: Record<number, StageExerciseSet> = {
       },
       {
         id: 's1-r3',
-        noodlePrompt: 'Last one for Stage 1 — spot the vanity signal.',
+        noodlePrompt: 'Last one for Stage 1: spot the vanity signal.',
         scenarioTitle: 'AI Pitch Summary',
         scenarioBody:
           '“9 out of 10 beta testers described our interface as ‘clean and modern,’ confirming strong product-market fit ahead of our paid launch.”',
@@ -125,10 +125,10 @@ export const EXERCISE_CATALOG: Record<number, StageExerciseSet> = {
     rounds: [
       {
         id: 's2-r1',
-        noodlePrompt: 'No prompts — chain the 3 clues step by step.',
+        noodlePrompt: 'No prompts. Chain the 3 clues step by step.',
         scenarioTitle: 'Release Ownership Puzzle',
         scenarioBody:
-          'Three engineers — Maya, Omar, and Lin — each own one service: Auth, Billing, or Search.\n• Maya does not own Billing or Search.\n• Omar does not own Billing.',
+          'Three engineers (Maya, Omar, and Lin) each own one service: Auth, Billing, or Search.\n• Maya does not own Billing or Search.\n• Omar does not own Billing.',
         question: 'Who owns the Billing service?',
         options: [
           { id: 'a', label: 'Maya' },
@@ -190,7 +190,7 @@ export const EXERCISE_CATALOG: Record<number, StageExerciseSet> = {
         options: [
           {
             id: 'a',
-            label: 'Shrink Day 2–3 sessions & show visible progress early',
+            label: 'Shrink Day 2 to 3 sessions & show visible progress early',
             sublabel: 'Lower activation friction and prove personal gain before habits fade.',
           },
           {
@@ -238,7 +238,7 @@ export const EXERCISE_CATALOG: Record<number, StageExerciseSet> = {
       },
       {
         id: 's3-r3',
-        noodlePrompt: 'Final Stage 3 challenge — find the durable moat.',
+        noodlePrompt: 'Final Stage 3 challenge: find the durable moat.',
         scenarioTitle: 'The Free Clone',
         scenarioBody:
           'A well-funded competitor launches a free clone of your core feature set overnight. Panic sets in.',
@@ -299,7 +299,7 @@ export const EXERCISE_CATALOG: Record<number, StageExerciseSet> = {
         ],
         correctOptionId: 'b',
         explanation:
-          'Steelmanning forces you to address the real trade-off (high-bandwidth ambiguity) — which makes your final proposal 10x more persuasive.',
+          'Steelmanning forces you to address the real trade-off (high-bandwidth ambiguity), which makes your final proposal 10x more persuasive.',
       },
       {
         id: 's4-r2',

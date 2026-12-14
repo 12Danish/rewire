@@ -240,12 +240,12 @@ export default function JourneyMapScreen() {
                       KEEP YOUR MOMENTUM
                     </AppText>
                     <AppText variant="cardHeading">
-                      Stage 3 done — unlock daily rewiring & Stages 4–5.
+                      Stage 3 done! Unlock daily rewiring & Stages 4 and 5.
                     </AppText>
                   </View>
                 </View>
                 <Button
-                  label="Unlock Lifetime Pro — $29"
+                  label="Unlock Lifetime Pro ($29)"
                   onPress={() => router.push('/paywall')}
                 />
               </Surface>

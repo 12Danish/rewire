@@ -27,7 +27,7 @@ import { colors, layout, radius, spacing } from '@/theme';
 const BENEFITS = [
   'Unlock Stages 4+ and unlimited daily workouts right now',
   'Every new reasoning exercise & AI-era challenge we ever ship',
-  'One-time payment — zero subscriptions or surprise renewals',
+  'One-time payment, zero subscriptions or surprise renewals',
 ];
 
 export default function PaywallScreen() {
@@ -276,7 +276,7 @@ export default function PaywallScreen() {
               paid, tap below to unlock Stages 4+ immediately.
             </AppText>
             <Button
-              label="I’ve completed payment — Unlock now"
+              label="I’ve completed payment, unlock now"
               onPress={() => void verifyPendingSession(pendingSessionId)}
               loading={verifying}
             />
@@ -295,7 +295,7 @@ export default function PaywallScreen() {
             label={
               pendingSessionId
                 ? 'Re-open Stripe Checkout'
-                : 'Unlock Lifetime Pro — $29'
+                : 'Unlock Lifetime Pro ($29)'
             }
             variant={pendingSessionId ? 'secondary' : 'primary'}
             onPress={handleStartCheckout}

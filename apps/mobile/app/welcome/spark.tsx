@@ -38,10 +38,15 @@ export default function FirstSparkScreen() {
     if (!result || playedRef.current) return;
     playedRef.current = true;
 
+    const passedRun = getStars(result.accuracyPct) > 0;
     void soundController.preloadAll();
     soundController.setMuted(soundMuted);
-    soundController.play('exercise_complete');
-    void triggerSuccessHaptic(reducedMotion);
+    if (passedRun) {
+      soundController.play('exercise_complete');
+      void triggerSuccessHaptic(reducedMotion);
+    } else {
+      void triggerLightHaptic(reducedMotion);
+    }
 
     if (!reducedMotion) {
       heroOpacity.value = withTiming(1, { duration: 240 });
@@ -64,8 +69,15 @@ export default function FirstSparkScreen() {
 
   const secondsText = `${(result.durationMs / 1000).toFixed(1)}s`;
   const earnedStars = getStars(result.accuracyPct);
+  const passed = earnedStars > 0;
 
   const handleContinue = () => {
+    soundController.play('button_tap');
+    void triggerLightHaptic(reducedMotion);
+    router.replace(passed ? ('/welcome/preview' as Href) : '/welcome/signal');
+  };
+
+  const handleViewMap = () => {
     soundController.play('button_tap');
     void triggerLightHaptic(reducedMotion);
     router.replace('/welcome/preview' as Href);
@@ -79,37 +91,47 @@ export default function FirstSparkScreen() {
       >
         <View style={styles.topRow}>
           <Wordmark size="standard" />
-          <View style={styles.completePill}>
+          <View style={passed ? styles.completePill : styles.retryPill}>
             <AppText variant="label" tone="inverse">
-              STAGE 1 COMPLETE
+              {passed ? 'STAGE 1 COMPLETE' : 'TRY AGAIN'}
             </AppText>
           </View>
         </View>
 
         <View style={styles.body}>
           <Animated.View style={[styles.noodleWrap, noodleAnimStyle]}>
-            <AnimatedNoodle size={160} pose="celebrate" includeCelebrate />
+            <AnimatedNoodle
+              size={160}
+              pose={passed ? 'celebrate' : 'idle'}
+              includeCelebrate
+            />
           </Animated.View>
 
-          <StarRewardBurst stars={earnedStars} size={42} />
+          <StarRewardBurst stars={earnedStars} size={42} animate={passed} />
 
           <View style={styles.headlineWrap}>
             <AppText variant="pageHeading" style={styles.centerText}>
-              Your first spark.
+              {passed ? 'Your first spark.' : 'No stars earned yet.'}
             </AppText>
             <AppText
               variant="body"
               tone="secondary"
               style={[styles.centerText, styles.subtitle]}
             >
-              You just completed your first cognitive workout.
+              {passed
+                ? 'You just completed your first cognitive workout.'
+                : 'Get at least 1 right to earn a star and unlock Stage 2.'}
             </AppText>
           </View>
 
           <Surface tone="surface" style={styles.metricsCard}>
             <View style={styles.metricsRow}>
               <View style={styles.metricCol}>
-                <AppText variant="sectionHeading" tone="cobalt" numberOfLines={1}>
+                <AppText
+                  variant="sectionHeading"
+                  tone={passed ? 'cobalt' : 'error'}
+                  numberOfLines={1}
+                >
                   {earnedStars}/3
                 </AppText>
                 <AppText variant="caption" tone="muted" numberOfLines={1}>
@@ -127,7 +149,11 @@ export default function FirstSparkScreen() {
               </View>
               <View style={styles.divider} />
               <View style={styles.metricCol}>
-                <AppText variant="sectionHeading" tone="success" numberOfLines={1}>
+                <AppText
+                  variant="sectionHeading"
+                  tone={passed ? 'success' : 'muted'}
+                  numberOfLines={1}
+                >
                   +{result.provisionalXp}
                 </AppText>
                 <AppText variant="caption" tone="muted" numberOfLines={1}>
@@ -139,21 +165,37 @@ export default function FirstSparkScreen() {
 
           <Surface tone="stone" style={styles.pillarCard}>
             <View style={styles.pillarHeader}>
-              <View style={styles.pillarDot} />
-              <AppText variant="label" tone="cobalt">
-                PILLAR ACTIVATED
+              <View
+                style={[
+                  styles.pillarDot,
+                  !passed && { backgroundColor: colors.feedback.error },
+                ]}
+              />
+              <AppText variant="label" tone={passed ? 'cobalt' : 'secondary'}>
+                {passed ? 'PILLAR ACTIVATED' : 'FOCUS TIP'}
               </AppText>
             </View>
             <AppText variant="cardHeading">Focus & Signal</AppText>
             <AppText variant="supporting" tone="secondary">
-              You overruled autopilot and filtered signal from noise. Keep this
-              streak alive to unlock Structured Logic next.
+              {passed
+                ? 'You overruled autopilot and filtered signal from noise. Keep this streak alive to unlock Structured Logic next.'
+                : 'Slow down just a beat and match the ink colour rather than the printed word. Ready for another shot?'}
             </AppText>
           </Surface>
         </View>
 
         <View style={styles.footer}>
-          <Button label="See your journey →" onPress={handleContinue} />
+          <Button
+            label={passed ? 'See your journey →' : 'Try Stage 1 again →'}
+            onPress={handleContinue}
+          />
+          {!passed ? (
+            <Button
+              label="View map"
+              variant="ghost"
+              onPress={handleViewMap}
+            />
+          ) : null}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -180,6 +222,12 @@ const styles = StyleSheet.create({
   },
   completePill: {
     backgroundColor: colors.feedback.success,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+  },
+  retryPill: {
+    backgroundColor: colors.feedback.error,
     paddingHorizontal: spacing.md,
     paddingVertical: 5,
     borderRadius: radius.full,

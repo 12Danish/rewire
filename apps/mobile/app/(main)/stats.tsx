@@ -258,7 +258,7 @@ export default function StatsScreen() {
 
           {!isPro ? (
             <Button
-              label="Unlock Lifetime Pro — $29"
+              label="Unlock Lifetime Pro ($29)"
               onPress={() => router.push('/paywall')}
             />
           ) : null}
