@@ -1,18 +1,30 @@
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import {
   ActivityIndicator,
+  Dimensions,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Pressable,
   ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Flame, Sparkles } from 'lucide-react-native';
+import { Navigation } from 'lucide-react-native';
 
 import { StageNode } from '@/api/client';
-import { AppText, Button, JourneyMapCanvas, Surface, Wordmark } from '@/components';
+import { AppText, Button, Surface } from '@/components';
+import {
+  ChapterProgressBanner,
+  JourneyCanvas,
+  JourneyHeader,
+  JourneyLayout,
+  StagePreviewSheet,
+} from '@/features/journey';
 import { NoodleBadge } from '@/illustrations';
+import { triggerLightHaptic, triggerSelectionHaptic } from '@/lib/haptics';
+import { soundController } from '@/lib/soundController';
 import { useAuthStore } from '@/store/authStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { useProgressStore } from '@/store/progressStore';
@@ -25,10 +37,37 @@ export default function JourneyMapScreen() {
   const guestResultJson = useOnboardingStore((s) => s.guestResultJson);
   const guestResultSynced = useOnboardingStore((s) => s.guestResultSynced);
   const syncPendingGuestResult = useOnboardingStore((s) => s.syncPendingGuestResult);
+
   const timeline = useProgressStore((s) => s.timeline);
+  const pendingCelebration = useProgressStore((s) => s.pendingCelebration);
+  const consumeCelebration = useProgressStore((s) => s.consumeCelebration);
   const loading = useProgressStore((s) => s.loading);
   const error = useProgressStore((s) => s.error);
   const loadTimeline = useProgressStore((s) => s.loadTimeline);
+
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const hasAutoScrolledRef = useRef(false);
+  const celebrationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const [containerWidth, setContainerWidth] = useState(
+    Math.min(Dimensions.get('window').width, 480)
+  );
+  const [viewportHeight, setViewportHeight] = useState(
+    Dimensions.get('window').height * 0.72
+  );
+  const [canvasOffsetY, setCanvasOffsetY] = useState(96);
+  const [scrollY, setScrollY] = useState(0);
+  const [worldLayout, setWorldLayout] = useState<JourneyLayout | null>(null);
+  const [selectedStage, setSelectedStage] = useState<StageNode | null>(null);
+
+  useEffect(() => {
+    void soundController.preloadAll();
+    return () => {
+      if (celebrationTimerRef.current) {
+        clearTimeout(celebrationTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (user) {
@@ -48,6 +87,60 @@ export default function JourneyMapScreen() {
     }, [user, token, guestResultJson, guestResultSynced, syncPendingGuestResult, loadTimeline])
   );
 
+  const stages = timeline?.stages ?? [];
+  const currentStage = stages.find((s) => s.status === 'current');
+
+  // Auto-position returning users or run coordinated celebration scroll
+  useEffect(() => {
+    if (!worldLayout || worldLayout.nodes.length === 0) return;
+
+    if (pendingCelebration) {
+      const completedNode = worldLayout.nodes.find(
+        (n) => n.stage.stage_number === pendingCelebration.stageNumber
+      );
+      const nextNode = worldLayout.nodes.find((n) => n.stage.status === 'current');
+
+      if (completedNode) {
+        const startY = Math.max(0, canvasOffsetY + completedNode.cy - viewportHeight * 0.42);
+        scrollRef.current?.scrollTo({ y: startY, animated: false });
+      }
+
+      if (nextNode) {
+        celebrationTimerRef.current = setTimeout(() => {
+          const targetY = Math.max(0, canvasOffsetY + nextNode.cy - viewportHeight * 0.45);
+          scrollRef.current?.scrollTo({ y: targetY, animated: true });
+        }, 1050);
+      }
+
+      hasAutoScrolledRef.current = true;
+      return;
+    }
+
+    if (!hasAutoScrolledRef.current) {
+      hasAutoScrolledRef.current = true;
+      const activeNode = worldLayout.nodes.find((n) => n.stage.status === 'current');
+      if (activeNode && activeNode.stage.stage_number >= 2) {
+        const targetY = Math.max(
+          0,
+          canvasOffsetY + activeNode.cy - viewportHeight * 0.45
+        );
+        requestAnimationFrame(() => {
+          scrollRef.current?.scrollTo({ y: targetY, animated: false });
+        });
+      }
+    }
+  }, [worldLayout, pendingCelebration, canvasOffsetY, viewportHeight]);
+
+  const showReturnButton = useMemo(() => {
+    if (!worldLayout || !currentStage) return false;
+    const node = worldLayout.nodes.find(
+      (n) => n.stage.stage_number === currentStage.stage_number
+    );
+    if (!node) return false;
+    const absY = canvasOffsetY + node.cy;
+    return absY < scrollY + 30 || absY > scrollY + viewportHeight - 36;
+  }, [worldLayout, currentStage, canvasOffsetY, scrollY, viewportHeight]);
+
   if (!user) {
     return <Redirect href="/" />;
   }
@@ -56,126 +149,173 @@ export default function JourneyMapScreen() {
     return <Redirect href="/(onboarding)/diagnostic" />;
   }
 
+  const isPro = Boolean(timeline?.is_lifetime_pro || user.is_lifetime_pro);
+  const completedCount = timeline?.completed_stages_count ?? 0;
+  const totalCount = stages.length || 5;
+
   const handleStagePress = (stage: StageNode) => {
-    if (stage.status === 'pro_locked') {
-      router.push('/paywall');
-      return;
+    soundController.play('button_tap');
+    if (stage.status === 'locked' || stage.status === 'pro_locked') {
+      void triggerLightHaptic();
+    } else {
+      void triggerSelectionHaptic();
     }
-    if (stage.status === 'locked') {
-      return;
-    }
-    router.push(`/exercise/${stage.stage_number}`);
+    setSelectedStage(stage);
   };
 
-  const clarityScore = timeline?.clarity_score ?? 42;
-  const gainPct = timeline?.mental_power_gain_pct ?? 0;
-  const isPro = Boolean(timeline?.is_lifetime_pro || user.is_lifetime_pro);
-  const stages = timeline?.stages ?? [];
+  const handleReturnToCurrent = () => {
+    if (!worldLayout || !currentStage) return;
+    const node = worldLayout.nodes.find(
+      (n) => n.stage.stage_number === currentStage.stage_number
+    );
+    if (!node) return;
+    soundController.play('button_tap');
+    void triggerSelectionHaptic();
+    const targetY = Math.max(0, canvasOffsetY + node.cy - viewportHeight * 0.44);
+    scrollRef.current?.scrollTo({ y: targetY, animated: true });
+  };
+
+  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    setScrollY(event.nativeEvent.contentOffset.y);
+  };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <ScrollView
-        contentContainerStyle={styles.container}
-        showsVerticalScrollIndicator={false}
+      {/* Persistent Game Header Outside ScrollView */}
+      <JourneyHeader
+        xp={timeline?.clarity_points ?? user.clarity_points}
+        streakDays={timeline?.streak_days ?? user.streak_days}
+        isPro={isPro}
+        onPressStats={() => router.push('/(main)/stats')}
+        onPressSettings={() => router.push('/(main)/stats')}
+        onPressPlan={() => {
+          if (!isPro) router.push('/paywall');
+        }}
+      />
+
+      <View
+        style={styles.scrollHost}
+        onLayout={(e) => {
+          const { width, height } = e.nativeEvent.layout;
+          if (width > 0) setContainerWidth(width);
+          if (height > 0) setViewportHeight(height);
+        }}
       >
-        {/* Top Metrics Bar */}
-        <View style={styles.topBar}>
-          <Wordmark size="standard" />
-          <View style={styles.topMetrics}>
-            <Pressable
-              onPress={() => router.push('/(main)/stats')}
-              style={styles.metricChip}
-            >
-              <Flame size={15} color={colors.brand.vermilion} strokeWidth={2.2} />
-              <AppText variant="caption">
-                {timeline?.streak_days ?? user.streak_days}d
-              </AppText>
-            </Pressable>
-            <Pressable
-              onPress={() => router.push('/(main)/stats')}
-              style={styles.metricChip}
-            >
-              <Sparkles size={15} color={colors.brand.cobalt} strokeWidth={2.2} />
-              <AppText variant="caption" tone="cobalt">
-                {timeline?.clarity_points ?? user.clarity_points} XP
-              </AppText>
-            </Pressable>
-            <Pressable
-              onPress={() => {
-                if (!isPro) router.push('/paywall');
-              }}
-              style={[styles.planChip, isPro && styles.planChipPro]}
-            >
-              <AppText variant="label" tone={isPro ? 'inverse' : 'primary'}>
-                {isPro ? 'PRO' : 'FREE'}
-              </AppText>
-            </Pressable>
-          </View>
-        </View>
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          onScroll={handleScroll}
+          scrollEventThrottle={32}
+        >
+          {/* Compact Editorial Chapter Progress Strip */}
+          <ChapterProgressBanner
+            completedCount={completedCount}
+            totalCount={totalCount}
+            subCopy={
+              isPro
+                ? 'Lifetime Pro · Unlimited daily challenges'
+                : `${timeline?.weekly_free_used ?? 0} of ${
+                    timeline?.weekly_free_limit ?? 2
+                  } free weekly challenges used`
+            }
+          />
 
-        {/* Bauhaus Section Header Banner */}
-        <View style={styles.sectionBanner}>
-          <View style={styles.sectionBannerCopy}>
-            <AppText variant="label" style={styles.bannerEyebrow}>
-              SECTION 1 · COGNITIVE FITNESS
-            </AppText>
-            <AppText variant="sectionHeading" tone="inverse">
-              Break AI Autopilot
-            </AppText>
-            <AppText variant="supporting" style={styles.bannerSub}>
-              Clarity {clarityScore}%
-              {gainPct > 0 ? ` (+${gainPct}% sharper)` : ''} ·{' '}
-              {isPro ? 'Unlimited daily workouts' : '2 free / week'}
-            </AppText>
-          </View>
-          <View style={styles.bannerRightCircle}>
-            <AppText variant="cardHeading" tone="primary">
-              {timeline?.completed_stages_count ?? 0}/{stages.length || 5}
-            </AppText>
-          </View>
-        </View>
-
-        {/* Post-Stage-3 Paywall Nudge */}
-        {timeline?.should_show_paywall ? (
-          <Surface tone="stone" style={styles.paywallBanner}>
-            <View style={styles.paywallRow}>
-              <NoodleBadge size={60} />
-              <View style={styles.flex}>
-                <AppText variant="label" tone="cobalt">
-                  DON’T LOSE YOUR MOMENTUM
-                </AppText>
-                <AppText variant="cardHeading">
-                  Already +{gainPct}% sharper across 3 stages.
-                </AppText>
-              </View>
+          {/* Compact Post-Stage-3 Lifetime Pro Nudge */}
+          {timeline?.should_show_paywall ? (
+            <View style={styles.paywallWrap}>
+              <Surface tone="stone" style={styles.paywallBanner}>
+                <View style={styles.paywallRow}>
+                  <NoodleBadge size={54} />
+                  <View style={styles.flex}>
+                    <AppText variant="label" tone="cobalt">
+                      KEEP YOUR MOMENTUM
+                    </AppText>
+                    <AppText variant="cardHeading">
+                      Stage 3 done — unlock daily rewiring & Stages 4–5.
+                    </AppText>
+                  </View>
+                </View>
+                <Button
+                  label="Unlock Lifetime Pro — $29"
+                  onPress={() => router.push('/paywall')}
+                />
+              </Surface>
             </View>
-            <Button
-              label="Unlock Lifetime Pro — $29"
-              onPress={() => router.push('/paywall')}
-            />
-          </Surface>
-        ) : null}
+          ) : null}
 
-        {/* Winding Bauhaus Journey Map */}
-        {loading && !timeline ? (
-          <View style={styles.loadingBox}>
-            <ActivityIndicator size="large" color={colors.brand.cobalt} />
-          </View>
-        ) : error && !timeline ? (
-          <Surface tone="surface" style={styles.errorBox}>
-            <AppText variant="body" tone="error">
-              {error}
+          {/* Continuous Illustrated World & Road Canvas */}
+          {loading && !timeline ? (
+            <View style={styles.loadingBox}>
+              <ActivityIndicator size="large" color={colors.brand.cobalt} />
+            </View>
+          ) : error && !timeline ? (
+            <View style={styles.errorWrap}>
+              <Surface tone="surface" style={styles.errorBox}>
+                <AppText variant="body" tone="error">
+                  {error}
+                </AppText>
+                <Button
+                  label="Retry"
+                  variant="secondary"
+                  onPress={() => void loadTimeline()}
+                />
+              </Surface>
+            </View>
+          ) : (
+            <View
+              onLayout={(e) => {
+                setCanvasOffsetY(e.nativeEvent.layout.y);
+              }}
+            >
+              <JourneyCanvas
+                stages={stages}
+                availableWidth={containerWidth}
+                onStagePress={handleStagePress}
+                celebration={pendingCelebration}
+                onCelebrationComplete={consumeCelebration}
+                onLayoutComputed={setWorldLayout}
+              />
+            </View>
+          )}
+        </ScrollView>
+
+        {/* Contextual Return-to-Current-Stage Pill */}
+        {showReturnButton && currentStage ? (
+          <Pressable
+            onPress={handleReturnToCurrent}
+            accessibilityRole="button"
+            accessibilityLabel={`Return to Stage ${currentStage.stage_number}`}
+            style={({ pressed }) => [
+              styles.returnPill,
+              pressed && styles.returnPillPressed,
+            ]}
+          >
+            <Navigation size={13} color={colors.text.inverse} strokeWidth={2.4} />
+            <AppText variant="label" tone="inverse" style={styles.returnPillText}>
+              Return to Stage {currentStage.stage_number}
             </AppText>
-            <Button
-              label="Retry"
-              variant="secondary"
-              onPress={() => void loadTimeline()}
-            />
-          </Surface>
-        ) : (
-          <JourneyMapCanvas stages={stages} onStagePress={handleStagePress} />
-        )}
-      </ScrollView>
+          </Pressable>
+        ) : null}
+      </View>
+
+      {/* Animated Stage Details Bottom Sheet */}
+      <StagePreviewSheet
+        stage={selectedStage}
+        onClose={() => setSelectedStage(null)}
+        onStartExercise={(stageNum) => {
+          setSelectedStage(null);
+          router.push(`/exercise/${stageNum}`);
+        }}
+        onUnlockPro={() => {
+          setSelectedStage(null);
+          router.push('/paywall');
+        }}
+        onGuestAuth={() => {
+          setSelectedStage(null);
+          router.push('/(auth)/email');
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -183,73 +323,23 @@ export default function JourneyMapScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: colors.background.primary,
+    backgroundColor: colors.map.headerBg,
   },
   flex: {
     flex: 1,
   },
-  container: {
-    paddingHorizontal: layout.screenPaddingX,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing['3xl'],
-    gap: spacing.lg,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  topMetrics: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  metricChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.background.surface,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    borderRadius: radius.full,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  planChip: {
-    backgroundColor: colors.brand.mustard,
-    borderRadius: radius.full,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  planChipPro: {
-    backgroundColor: colors.brand.cobalt,
-  },
-  sectionBanner: {
-    backgroundColor: colors.brand.cobalt,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-  },
-  sectionBannerCopy: {
+  scrollHost: {
     flex: 1,
-    gap: 3,
+    backgroundColor: colors.map.sky,
+    position: 'relative',
   },
-  bannerEyebrow: {
-    color: colors.brand.mustard,
+  scrollContent: {
+    paddingBottom: spacing['2xl'],
   },
-  bannerSub: {
-    color: colors.interactive.primarySubtle,
-  },
-  bannerRightCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: radius.full,
-    backgroundColor: colors.brand.cream,
-    alignItems: 'center',
-    justifyContent: 'center',
+  paywallWrap: {
+    paddingHorizontal: layout.screenPaddingX,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.sm,
   },
   paywallBanner: {
     gap: spacing.md,
@@ -260,10 +350,34 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   loadingBox: {
-    paddingVertical: spacing['3xl'],
+    paddingVertical: spacing['4xl'],
     alignItems: 'center',
+  },
+  errorWrap: {
+    paddingHorizontal: layout.screenPaddingX,
+    paddingVertical: spacing.xl,
   },
   errorBox: {
     gap: spacing.md,
+  },
+  returnPill: {
+    position: 'absolute',
+    bottom: spacing.base,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.brand.cobalt,
+    paddingHorizontal: spacing.base,
+    paddingVertical: 9,
+    borderRadius: radius.full,
+    zIndex: 20,
+  },
+  returnPillPressed: {
+    opacity: 0.88,
+    transform: [{ scale: 0.97 }],
+  },
+  returnPillText: {
+    letterSpacing: 0.3,
   },
 });

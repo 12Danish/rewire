@@ -1,24 +1,56 @@
-import { Redirect, useRouter } from 'expo-router';
-import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useMemo, useState } from 'react';
+import { Dimensions, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Sparkles } from 'lucide-react-native';
 
 import { StageNode } from '@/api/client';
-import { AppText, Button, JourneyMapCanvas, Surface, Wordmark } from '@/components';
-import { parseGuestSignalResult } from '@/features/games/signal/types';
-import { triggerLightHaptic } from '@/lib/haptics';
+import { AppText, Button, Surface } from '@/components';
+import {
+  GuestSignalResult,
+  parseGuestSignalResult,
+} from '@/features/games/signal/types';
+import {
+  ChapterProgressBanner,
+  JourneyCanvas,
+  JourneyHeader,
+  StagePreviewSheet,
+} from '@/features/journey';
+import { triggerLightHaptic, triggerSelectionHaptic } from '@/lib/haptics';
 import { soundController } from '@/lib/soundController';
 import { useOnboardingStore } from '@/store/onboardingStore';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, layout, spacing } from '@/theme';
+
+const DEV_PREVIEW_SAMPLE: GuestSignalResult = {
+  schemaVersion: 1,
+  attemptId: '00000000-0000-4000-8000-000000000001',
+  exerciseId: 'signal',
+  exerciseVersion: 1,
+  mode: 'color',
+  roundsTotal: 7,
+  roundsCorrect: 6,
+  accuracyPct: 86,
+  durationMs: 14200,
+  completed: true,
+  provisionalXp: 112,
+  completedAt: '2026-12-14T14:00:00.000Z',
+};
 
 export default function GuestJourneyPreviewScreen() {
   const router = useRouter();
+  const { dev_preview } = useLocalSearchParams<{ dev_preview?: string }>();
   const guestResultJson = useOnboardingStore((s) => s.guestResultJson);
-  const result = useMemo(
-    () => parseGuestSignalResult(guestResultJson),
-    [guestResultJson]
+
+  const [containerWidth, setContainerWidth] = useState(
+    Math.min(Dimensions.get('window').width, 480)
   );
+  const [selectedStage, setSelectedStage] = useState<StageNode | null>(null);
+
+  const result = useMemo(() => {
+    const parsed = parseGuestSignalResult(guestResultJson);
+    if (parsed) return parsed;
+    if (__DEV__ && dev_preview === '1') return DEV_PREVIEW_SAMPLE;
+    return null;
+  }, [guestResultJson, dev_preview]);
 
   const previewStages: StageNode[] = useMemo(() => {
     if (!result) return [];
@@ -91,60 +123,76 @@ export default function GuestJourneyPreviewScreen() {
     router.push('/(auth)/email');
   };
 
+  const handleStagePress = (stage: StageNode) => {
+    soundController.play('button_tap');
+    void triggerSelectionHaptic();
+    setSelectedStage(stage);
+  };
+
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScrollView
-        contentContainerStyle={styles.container}
-        showsVerticalScrollIndicator={false}
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <JourneyHeader
+        xp={result.provisionalXp}
+        isGuest
+        onPressSignIn={goToAuth}
+      />
+
+      <View
+        style={styles.scrollHost}
+        onLayout={(e) => {
+          const w = e.nativeEvent.layout.width;
+          if (w > 0) setContainerWidth(w);
+        }}
       >
-        <View style={styles.topBar}>
-          <Wordmark size="standard" />
-          <View style={styles.xpPill}>
-            <Sparkles size={14} color={colors.brand.cobalt} strokeWidth={2.3} />
-            <AppText variant="caption" tone="cobalt">
-              +{result.provisionalXp} XP earned
-            </AppText>
-          </View>
-        </View>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          <ChapterProgressBanner
+            completedCount={1}
+            totalCount={previewStages.length}
+            subCopy="Save your progress to unlock Stage 2 and keep your XP."
+          />
 
-        <View style={styles.sectionBanner}>
-          <View style={styles.sectionBannerCopy}>
-            <AppText variant="label" style={styles.bannerEyebrow}>
-              STAGE 1 COMPLETE · 1 / 5
-            </AppText>
-            <AppText variant="sectionHeading" tone="inverse">
-              Your journey has begun.
-            </AppText>
-            <AppText variant="supporting" style={styles.bannerSub}>
-              Save your progress to unlock Stage 2 and keep getting sharper.
-            </AppText>
-          </View>
-        </View>
+          <JourneyCanvas
+            stages={previewStages}
+            availableWidth={containerWidth}
+            onStagePress={handleStagePress}
+          />
 
-        <JourneyMapCanvas
-          stages={previewStages}
-          noodleCaption="Stage 2 awaits!"
-          onStagePress={goToAuth}
-        />
-
-        <Surface tone="surface" style={styles.saveCard}>
-          <AppText variant="cardHeading">
-            Save your progress & keep getting smarter
-          </AppText>
-          <AppText variant="supporting" tone="secondary">
-            Verify your email once to bank your {result.provisionalXp} XP,
-            set your baseline, and continue onto Stage 2.
-          </AppText>
-          <View style={styles.ctaStack}>
-            <Button label="Save progress & continue →" onPress={goToAuth} />
-            <Button
-              label="Already have an account? Sign in"
-              variant="ghost"
-              onPress={goToAuth}
-            />
+          <View style={styles.saveCardWrap}>
+            <Surface tone="surface" style={styles.saveCard}>
+              <AppText variant="cardHeading">
+                Save your progress & keep thinking
+              </AppText>
+              <AppText variant="supporting" tone="secondary">
+                Verify your email once to bank your {result.provisionalXp} XP, set
+                your baseline, and step into Stage 2.
+              </AppText>
+              <View style={styles.ctaStack}>
+                <Button label="Save progress & continue →" onPress={goToAuth} />
+                <Button
+                  label="I already have an account"
+                  variant="ghost"
+                  onPress={goToAuth}
+                />
+              </View>
+            </Surface>
           </View>
-        </Surface>
-      </ScrollView>
+        </ScrollView>
+      </View>
+
+      <StagePreviewSheet
+        stage={selectedStage}
+        isGuest
+        onClose={() => setSelectedStage(null)}
+        onStartExercise={goToAuth}
+        onUnlockPro={goToAuth}
+        onGuestAuth={() => {
+          setSelectedStage(null);
+          goToAuth();
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -152,43 +200,18 @@ export default function GuestJourneyPreviewScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: colors.background.primary,
+    backgroundColor: colors.map.headerBg,
   },
-  container: {
+  scrollHost: {
+    flex: 1,
+    backgroundColor: colors.map.sky,
+  },
+  scrollContent: {
+    paddingBottom: spacing['3xl'],
+  },
+  saveCardWrap: {
     paddingHorizontal: layout.screenPaddingX,
     paddingTop: spacing.base,
-    paddingBottom: spacing['3xl'],
-    gap: spacing.lg,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  xpPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: colors.background.surface,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 5,
-  },
-  sectionBanner: {
-    backgroundColor: colors.brand.cobalt,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-  },
-  sectionBannerCopy: {
-    gap: 4,
-  },
-  bannerEyebrow: {
-    color: colors.brand.mustard,
-  },
-  bannerSub: {
-    color: colors.interactive.primarySubtle,
   },
   saveCard: {
     gap: spacing.sm,

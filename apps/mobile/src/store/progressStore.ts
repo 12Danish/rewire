@@ -13,11 +13,18 @@ import {
 } from '@/api/client';
 import { useAuthStore } from '@/store/authStore';
 
+export interface PendingStageCelebration {
+  stageNumber: number;
+  score: number;
+  pointsEarned: number;
+}
+
 interface ProgressState {
   diagnostic: DiagnosticProfileResponse | null;
   timeline: TimelineResponse | null;
   stats: StatsResponse | null;
   lastCompletion: CompleteStageResponse | null;
+  pendingCelebration: PendingStageCelebration | null;
   loading: boolean;
   error: string | null;
 
@@ -30,6 +37,7 @@ interface ProgressState {
     stageNumber: number,
     score: number
   ) => Promise<CompleteStageResponse>;
+  consumeCelebration: () => void;
   resetProgress: () => void;
 }
 
@@ -38,6 +46,7 @@ export const useProgressStore = create<ProgressState>((set) => ({
   timeline: null,
   stats: null,
   lastCompletion: null,
+  pendingCelebration: null,
   loading: false,
   error: null,
 
@@ -97,7 +106,17 @@ export const useProgressStore = create<ProgressState>((set) => ({
         fetchTimelineApi(token),
         fetchStatsApi(token),
       ]);
-      set({ lastCompletion: result, timeline, stats, loading: false });
+      set({
+        lastCompletion: result,
+        pendingCelebration: {
+          stageNumber: result.stage_number,
+          score: result.score,
+          pointsEarned: result.points_earned,
+        },
+        timeline,
+        stats,
+        loading: false,
+      });
       return result;
     } catch (err) {
       const message =
@@ -107,12 +126,15 @@ export const useProgressStore = create<ProgressState>((set) => ({
     }
   },
 
+  consumeCelebration: () => set({ pendingCelebration: null }),
+
   resetProgress: () =>
     set({
       diagnostic: null,
       timeline: null,
       stats: null,
       lastCompletion: null,
+      pendingCelebration: null,
       error: null,
     }),
 }));
