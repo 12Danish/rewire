@@ -1,4 +1,5 @@
 export { ChapterProgressBanner } from './components/ChapterProgressBanner';
+export { GuestSaveSheet } from './components/GuestSaveSheet';
 export { JourneyCanvas } from './components/JourneyCanvas';
 export type { JourneyCelebration } from './components/JourneyCanvas';
 export { JourneyHeader } from './components/JourneyHeader';

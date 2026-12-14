@@ -1,0 +1,256 @@
+import React, { useEffect, useMemo, useRef } from 'react';
+import {
+  Modal,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Sparkles, X } from 'lucide-react-native';
+
+import { AppText, Button } from '@/components';
+import { AnimatedNoodle } from '@/features/awakening/components/AnimatedNoodle';
+import { colors, layout, radius, spacing } from '@/theme';
+
+interface GuestSaveSheetProps {
+  visible: boolean;
+  xpEarned: number;
+  accuracyPct: number;
+  onContinue: () => void;
+  onDismiss: () => void;
+}
+
+export function GuestSaveSheet({
+  visible,
+  xpEarned,
+  accuracyPct,
+  onContinue,
+  onDismiss,
+}: GuestSaveSheetProps) {
+  const reducedMotion = Boolean(useReducedMotion());
+  const backdropOpacity = useSharedValue(0);
+  const sheetTranslateY = useSharedValue(340);
+  const dragOffsetY = useSharedValue(0);
+
+  useEffect(() => {
+    if (!visible) return;
+
+    dragOffsetY.value = 0;
+    if (reducedMotion) {
+      backdropOpacity.value = 1;
+      sheetTranslateY.value = 0;
+    } else {
+      backdropOpacity.value = 0;
+      sheetTranslateY.value = 320;
+      backdropOpacity.value = withTiming(1, { duration: 220 });
+      sheetTranslateY.value = withSpring(0, {
+        damping: 19,
+        stiffness: 220,
+        mass: 0.85,
+      });
+    }
+  }, [visible, reducedMotion, backdropOpacity, sheetTranslateY, dragOffsetY]);
+
+  const onDismissRef = useRef(onDismiss);
+  onDismissRef.current = onDismiss;
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gesture) =>
+          gesture.dy > 8 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+        onPanResponderMove: (_, gesture) => {
+          if (gesture.dy > 0) {
+            dragOffsetY.value = gesture.dy;
+          }
+        },
+        onPanResponderRelease: (_, gesture) => {
+          if (gesture.dy > 85 || gesture.vy > 0.85) {
+            onDismissRef.current();
+          } else {
+            dragOffsetY.value = withSpring(0, { damping: 18, stiffness: 260 });
+          }
+        },
+      }),
+    [dragOffsetY]
+  );
+
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: backdropOpacity.value,
+  }));
+
+  const sheetStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: sheetTranslateY.value + dragOffsetY.value }],
+  }));
+
+  if (!visible) return null;
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="none"
+      statusBarTranslucent
+      onRequestClose={onDismiss}
+    >
+      <View style={styles.modalRoot}>
+        <Animated.View style={[styles.backdrop, backdropStyle]}>
+          <Pressable
+            style={styles.backdropPress}
+            onPress={onDismiss}
+            accessibilityLabel="Dismiss signup prompt"
+          />
+        </Animated.View>
+
+        <Animated.View
+          style={[styles.sheetWrap, sheetStyle]}
+          {...panResponder.panHandlers}
+        >
+          <SafeAreaView edges={['bottom']} style={styles.sheetSafe}>
+            <View style={styles.dragHandle} />
+
+            <View style={styles.topRow}>
+              <View style={styles.xpPill}>
+                <Sparkles size={13} color={colors.brand.cobalt} strokeWidth={2.4} />
+                <AppText variant="label" tone="cobalt">
+                  STAGE 1 COMPLETE · +{xpEarned} XP
+                </AppText>
+              </View>
+              <Pressable
+                onPress={onDismiss}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Close signup prompt"
+                style={styles.closeBtn}
+              >
+                <X size={18} color={colors.text.secondary} strokeWidth={2.2} />
+              </Pressable>
+            </View>
+
+            <View style={styles.heroRow}>
+              <AnimatedNoodle size={64} pose="celebrate" includeCelebrate />
+              <View style={styles.heroTextCol}>
+                <AppText variant="sectionHeading">
+                  Save your progress & keep thinking
+                </AppText>
+              </View>
+            </View>
+
+            <AppText variant="body" tone="secondary">
+              Verify your email once to bank your {xpEarned} XP ({accuracyPct}% on
+              Signal), set your baseline, and unlock Stage 2.
+            </AppText>
+
+            <View style={styles.ctaStack}>
+              <Button label="Save progress & continue →" onPress={onContinue} />
+              <Button
+                label="I already have an account"
+                variant="ghost"
+                onPress={onContinue}
+              />
+              <Pressable
+                onPress={onDismiss}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Explore map first"
+                style={styles.dismissLink}
+              >
+                <AppText variant="caption" tone="muted">
+                  Explore map first
+                </AppText>
+              </Pressable>
+            </View>
+          </SafeAreaView>
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  modalRoot: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  backdrop: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(23, 23, 23, 0.34)',
+  },
+  backdropPress: {
+    flex: 1,
+  },
+  sheetWrap: {
+    backgroundColor: colors.background.surface,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderTopWidth: 1,
+    borderColor: colors.map.headerBorder,
+    paddingHorizontal: layout.screenPaddingX,
+    paddingTop: spacing.sm,
+  },
+  sheetSafe: {
+    paddingBottom: spacing.lg,
+    gap: spacing.base,
+  },
+  dragHandle: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    borderRadius: radius.full,
+    backgroundColor: colors.border.default,
+    marginBottom: spacing.xs,
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  xpPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.interactive.primarySubtle,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+  },
+  closeBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.full,
+    backgroundColor: colors.background.primary,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  heroTextCol: {
+    flex: 1,
+  },
+  ctaStack: {
+    gap: spacing.xs,
+    marginTop: spacing.xs,
+  },
+  dismissLink: {
+    alignSelf: 'center',
+    paddingVertical: spacing.xs,
+  },
+});

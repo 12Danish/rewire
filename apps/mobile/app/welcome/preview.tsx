@@ -1,5 +1,5 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Dimensions, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -11,6 +11,7 @@ import {
 } from '@/features/games/signal/types';
 import {
   ChapterProgressBanner,
+  GuestSaveSheet,
   JourneyCanvas,
   JourneyHeader,
   StagePreviewSheet,
@@ -44,6 +45,8 @@ export default function GuestJourneyPreviewScreen() {
     Math.min(Dimensions.get('window').width, 480)
   );
   const [selectedStage, setSelectedStage] = useState<StageNode | null>(null);
+  const [showSavePrompt, setShowSavePrompt] = useState(false);
+  const promptShownRef = useRef(false);
 
   const result = useMemo(() => {
     const parsed = parseGuestSignalResult(guestResultJson);
@@ -51,6 +54,20 @@ export default function GuestJourneyPreviewScreen() {
     if (__DEV__ && dev_preview === '1') return DEV_PREVIEW_SAMPLE;
     return null;
   }, [guestResultJson, dev_preview]);
+
+  useEffect(() => {
+    if (!result || promptShownRef.current || selectedStage) return;
+
+    const timer = setTimeout(() => {
+      if (promptShownRef.current) return;
+      promptShownRef.current = true;
+      soundController.play('cta_arrive');
+      void triggerLightHaptic();
+      setShowSavePrompt(true);
+    }, 1500);
+
+    return () => clearTimeout(timer);
+  }, [result, selectedStage]);
 
   const previewStages: StageNode[] = useMemo(() => {
     if (!result) return [];
@@ -118,12 +135,16 @@ export default function GuestJourneyPreviewScreen() {
   }
 
   const goToAuth = () => {
+    setShowSavePrompt(false);
+    setSelectedStage(null);
     soundController.play('button_tap');
     void triggerLightHaptic();
     router.push('/(auth)/email');
   };
 
   const handleStagePress = (stage: StageNode) => {
+    promptShownRef.current = true;
+    setShowSavePrompt(false);
     soundController.play('button_tap');
     void triggerSelectionHaptic();
     setSelectedStage(stage);
@@ -188,10 +209,15 @@ export default function GuestJourneyPreviewScreen() {
         onClose={() => setSelectedStage(null)}
         onStartExercise={goToAuth}
         onUnlockPro={goToAuth}
-        onGuestAuth={() => {
-          setSelectedStage(null);
-          goToAuth();
-        }}
+        onGuestAuth={goToAuth}
+      />
+
+      <GuestSaveSheet
+        visible={showSavePrompt}
+        xpEarned={result.provisionalXp}
+        accuracyPct={result.accuracyPct}
+        onContinue={goToAuth}
+        onDismiss={() => setShowSavePrompt(false)}
       />
     </SafeAreaView>
   );
