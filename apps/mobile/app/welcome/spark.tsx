@@ -1,6 +1,6 @@
 import { Href, Redirect, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -18,6 +18,8 @@ import { triggerLightHaptic, triggerSuccessHaptic } from '@/lib/haptics';
 import { soundController } from '@/lib/soundController';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { colors, layout, radius, spacing } from '@/theme';
+
+const NOODLE_SAD_IMG = require('../../assets/images/sad-noodle.png');
 
 export default function FirstSparkScreen() {
   const router = useRouter();
@@ -100,14 +102,23 @@ export default function FirstSparkScreen() {
 
         <View style={styles.body}>
           <Animated.View style={[styles.noodleWrap, noodleAnimStyle]}>
-            <AnimatedNoodle
-              size={160}
-              pose={passed ? 'celebrate' : 'idle'}
-              includeCelebrate
-            />
+            {passed ? (
+              <AnimatedNoodle
+                size={176}
+                pose="celebrate"
+                includeCelebrate
+              />
+            ) : (
+              <Image
+                source={NOODLE_SAD_IMG}
+                style={styles.sadNoodleImg}
+                resizeMode="contain"
+                accessibilityLabel="Sad Noodle mascot"
+              />
+            )}
           </Animated.View>
 
-          <StarRewardBurst stars={earnedStars} size={42} animate={passed} />
+          <StarRewardBurst stars={earnedStars} size={58} animate={passed} />
 
           <View style={styles.headlineWrap}>
             <AppText variant="pageHeading" style={styles.centerText}>
@@ -239,6 +250,10 @@ const styles = StyleSheet.create({
   noodleWrap: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  sadNoodleImg: {
+    width: 176,
+    height: 176,
   },
   headlineWrap: {
     alignItems: 'center',

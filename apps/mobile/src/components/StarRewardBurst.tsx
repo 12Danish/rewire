@@ -37,8 +37,8 @@ function BurstStarSlot({
   reducedMotion: boolean;
 }) {
   const isCenter = index === 1;
-  const starSize = isCenter ? Math.round(baseSize * 1.14) : baseSize;
-  const boxSize = Math.round(starSize * 1.75);
+  const starSize = isCenter ? Math.round(baseSize * 1.18) : baseSize;
+  const boxSize = Math.round(starSize * 1.42);
   const delayMs = 150 + index * 240;
 
   const starScale = useSharedValue(animate && !reducedMotion && earned ? 0.12 : 1);
@@ -166,7 +166,7 @@ function BurstStarSlot({
 export function StarRewardBurst({
   stars,
   maxStars = 3,
-  size = 42,
+  size = 56,
   animate = true,
 }: StarRewardBurstProps) {
   const reducedMotion = Boolean(useReducedMotion());
@@ -203,9 +203,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+    overflow: 'visible',
   },
   centerLift: {
-    marginTop: -12,
+    marginTop: -16,
   },
   burstLayer: {
     position: 'absolute',

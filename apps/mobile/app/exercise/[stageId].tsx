@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, Flame, Sparkles, X } from 'lucide-react-native';
 
@@ -16,6 +16,9 @@ import { triggerSuccessHaptic } from '@/lib/haptics';
 import { soundController } from '@/lib/soundController';
 import { useProgressStore } from '@/store/progressStore';
 import { colors, layout, radius, spacing } from '@/theme';
+
+const NOODLE_CELEBRATE_IMG = require('../../assets/images/noodle-celebrate.png');
+const NOODLE_SAD_IMG = require('../../assets/images/sad-noodle.png');
 
 const PILLAR_COLOR_MAP = {
   focus: colors.brand.cobalt,
@@ -160,8 +163,15 @@ export default function ExercisePlayerScreen() {
 
           <View style={styles.victoryBody}>
             <View style={styles.victoryHero}>
-              <NoodleBadge size={92} />
-              <StarRewardBurst stars={earnedStars} size={42} animate={passed} />
+              <Image
+                source={passed ? NOODLE_CELEBRATE_IMG : NOODLE_SAD_IMG}
+                style={styles.heroNoodleImg}
+                resizeMode="contain"
+                accessibilityLabel={
+                  passed ? 'Noodle mascot celebrating' : 'Sad Noodle mascot'
+                }
+              />
+              <StarRewardBurst stars={earnedStars} size={58} animate={passed} />
             </View>
 
             <View style={styles.victoryHeadlineWrap}>
@@ -630,8 +640,12 @@ const styles = StyleSheet.create({
   },
   victoryHero: {
     alignItems: 'center',
-    gap: spacing.base,
-    paddingVertical: spacing.xs,
+    gap: spacing.xs,
+    paddingVertical: 0,
+  },
+  heroNoodleImg: {
+    width: 176,
+    height: 176,
   },
   victoryHeadlineWrap: {
     gap: spacing.xs,
