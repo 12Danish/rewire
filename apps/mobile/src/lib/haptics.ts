@@ -40,3 +40,14 @@ export async function triggerSuccessHaptic(
     // ignore unsupported devices
   }
 }
+
+export async function triggerErrorHaptic(
+  reducedMotion = false
+): Promise<void> {
+  if (Platform.OS === 'web' || reducedMotion) return;
+  try {
+    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+  } catch {
+    // ignore unsupported devices
+  }
+}

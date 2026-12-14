@@ -12,7 +12,13 @@ export type SoundCueKey =
   | 'natural_ignite'
   | 'cta_arrive'
   | 'button_tap'
-  | 'exercise_complete';
+  | 'exercise_complete'
+  | 'tile_rotate'
+  | 'circuit_connect'
+  | 'bulb_activate'
+  | 'confetti_burst'
+  | 'star_fill'
+  | 'star_reward';
 
 export type TimelineCueId =
   | 'wordmark_sweep'

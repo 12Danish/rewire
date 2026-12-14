@@ -63,6 +63,12 @@ export const SOUND_VOLUMES: Record<SoundCueKey, number> = {
   cta_arrive: 0.35,
   button_tap: 0.3,
   exercise_complete: 0.65,
+  tile_rotate: 0.42,
+  circuit_connect: 0.48,
+  bulb_activate: 0.72,
+  confetti_burst: 0.55,
+  star_fill: 0.45,
+  star_reward: 0.62,
 };
 
 /**
@@ -94,4 +100,10 @@ export const SOUND_SOURCES: Record<SoundCueKey, number> = {
   cta_arrive: require('../../../assets/sounds/cta_arrive.mp3'),
   button_tap: require('../../../assets/sounds/button_tap.mp3'),
   exercise_complete: require('../../../assets/sounds/exercise_complete.mp3'),
+  tile_rotate: require('../../../assets/sounds/tile_rotate.mp3'),
+  circuit_connect: require('../../../assets/sounds/circuit_connect.mp3'),
+  bulb_activate: require('../../../assets/sounds/bulb_activate.mp3'),
+  confetti_burst: require('../../../assets/sounds/confetti_burst.mp3'),
+  star_fill: require('../../../assets/sounds/star_fill.mp3'),
+  star_reward: require('../../../assets/sounds/star_reward.mp3'),
 };

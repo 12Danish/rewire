@@ -11,23 +11,40 @@ import {
 } from '@/features/awakening/constants';
 import { SoundCueKey } from '@/features/awakening/types';
 
+export interface PlaySoundOptions {
+  minIntervalMs?: number;
+  playbackRate?: number;
+}
+
 class SoundController {
   private players = new Map<SoundCueKey, AudioPlayer>();
   private fadeTimers = new Map<SoundCueKey, ReturnType<typeof setInterval>>();
+  private lastPlayedAt = new Map<SoundCueKey, number>();
   private muted = false;
   private initialized = false;
   private preloadPromise: Promise<void> | null = null;
+  private audioModeConfigured = false;
 
   async preloadAll(): Promise<void> {
     if (this.preloadPromise) {
       return this.preloadPromise;
     }
 
-    this.preloadPromise = this._doPreloadAll();
+    this.preloadPromise = this._doPreloadKeys(
+      Object.keys(SOUND_SOURCES) as SoundCueKey[]
+    ).then(() => {
+      this.initialized = true;
+    });
     return this.preloadPromise;
   }
 
-  private async _doPreloadAll(): Promise<void> {
+  async preloadCues(keys: SoundCueKey[]): Promise<void> {
+    await this._doPreloadKeys(keys);
+  }
+
+  private async _ensureAudioMode(): Promise<void> {
+    if (this.audioModeConfigured) return;
+    this.audioModeConfigured = true;
     try {
       await setAudioModeAsync({
         playsInSilentMode: true,
@@ -37,10 +54,14 @@ class SoundController {
     } catch {
       // ignore on platforms where audio mode configuration is unsupported (e.g., Web)
     }
+  }
 
-    const keys = Object.keys(SOUND_SOURCES) as SoundCueKey[];
+  private async _doPreloadKeys(keys: SoundCueKey[]): Promise<void> {
+    await this._ensureAudioMode();
+
     await Promise.all(
       keys.map(async (key) => {
+        if (this.players.has(key)) return;
         const source = SOUND_SOURCES[key];
         try {
           await preload(source);
@@ -60,8 +81,6 @@ class SoundController {
         }
       })
     );
-
-    this.initialized = true;
   }
 
   private getOrCreatePlayer(key: SoundCueKey): AudioPlayer | null {
@@ -98,8 +117,18 @@ class SoundController {
     return this.initialized;
   }
 
-  play(key: SoundCueKey): void {
+  play(key: SoundCueKey, options?: PlaySoundOptions): void {
     if (this.muted) return;
+
+    const minIntervalMs = options?.minIntervalMs ?? 0;
+    const now = Date.now();
+    if (minIntervalMs > 0) {
+      const prev = this.lastPlayedAt.get(key) ?? 0;
+      if (now - prev < minIntervalMs) {
+        return;
+      }
+    }
+    this.lastPlayedAt.set(key, now);
 
     this.clearFadeTimer(key);
     const player = this.getOrCreatePlayer(key);
@@ -108,6 +137,16 @@ class SoundController {
     try {
       player.volume = SOUND_VOLUMES[key];
       player.muted = this.muted;
+      if (
+        options?.playbackRate !== undefined &&
+        typeof player.setPlaybackRate === 'function'
+      ) {
+        try {
+          player.setPlaybackRate(options.playbackRate);
+        } catch {
+          // ignore on platforms without playback rate support
+        }
+      }
       void player.seekTo(0).catch(() => {});
       player.play();
     } catch {
