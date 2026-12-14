@@ -1,81 +1,74 @@
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.security import get_current_user
-from app.models.tables import DiagnosticProfile, StageAttempt, User
+from app.models.tables import (
+    CognitivePointLedger,
+    CognitiveSnapshot,
+    DiagnosticProfile,
+    StageAttempt,
+    User,
+    UserAchievement,
+    UserExerciseBest,
+)
 from app.schemas.progress import (
+    AchievementItemOut,
+    AchievementUnlockOut,
+    AckAchievementsPayload,
+    CognitiveDimensionStat,
+    CognitiveProfilePayload,
     CompleteStagePayload,
     CompleteStageResponse,
     DailyXpPoint,
     GuestSyncPayload,
     GuestSyncResponse,
-    PillarStat,
+    SkillContributionOut,
     StageNode,
     StatsResponse,
     TimelineResponse,
 )
+from app.services.achievements import (
+    AchievementEvalContext,
+    evaluate_achievements,
+    sync_user_achievements,
+)
+from app.services.cognitive_catalog import (
+    ACHIEVEMENT_SEED,
+    COGNITIVE_DIMENSIONS,
+    DIMENSION_META,
+    EXERCISE_BY_ID,
+    EXERCISE_BY_STAGE,
+    SCORING_VERSION,
+)
+from app.services.progression import (
+    STAGE_CATALOG,
+    ensure_previous_week_snapshot,
+    maybe_create_or_update_baseline,
+    record_stage_completion,
+    seed_reference_tables,
+    upsert_current_snapshot,
+)
+from app.services.scoring import (
+    BestPerfInput,
+    compute_proficiency_profile,
+    generate_cognitive_insight,
+    score_to_stars,
+)
+from app.services.streaks import compute_streaks
 
 router = APIRouter(prefix="/progress", tags=["progress"])
 
 WEEKLY_FREE_LIMIT = 2
 GAIN_PER_STAGE_PCT = 8
 
-STAGE_CATALOG = [
-    {
-        "stage_number": 1,
-        "title": "Signal: Stroop Interference",
-        "subtitle": "Resist autopilot: identify the ink colour, not the word.",
-        "pillar": "focus",
-        "duration_label": "1 min",
-        "xp_reward": 120,
-        "requires_pro": False,
-    },
-    {
-        "stage_number": 2,
-        "title": "Constraint Deduction Matrix",
-        "subtitle": "Chain multi-step clues together without reaching for a prompt.",
-        "pillar": "logic",
-        "duration_label": "3 min",
-        "xp_reward": 180,
-        "requires_pro": False,
-    },
-    {
-        "stage_number": 3,
-        "title": "First-Principles Reframe",
-        "subtitle": "Weigh real-world trade-offs and synthesize an original decision.",
-        "pillar": "synthesis",
-        "duration_label": "4 min",
-        "xp_reward": 250,
-        "requires_pro": False,
-    },
-    {
-        "stage_number": 4,
-        "title": "Adversarial Steelmanning",
-        "subtitle": "Stress-test your own strongest belief from an opposing perspective.",
-        "pillar": "focus",
-        "duration_label": "4 min",
-        "xp_reward": 300,
-        "requires_pro": True,
-    },
-    {
-        "stage_number": 5,
-        "title": "Second-Order Consequence Map",
-        "subtitle": "Trace ripple effects two moves ahead before committing.",
-        "pillar": "logic",
-        "duration_label": "5 min",
-        "xp_reward": 350,
-        "requires_pro": True,
-    },
-]
-
 
 async def _load_progress_context(
-    db: AsyncSession, user: User
-) -> tuple[int, dict[int, int], int]:
+    db: AsyncSession, user: User, tz_name: str | None = None
+) -> tuple[int, dict[int, int], int, list[StageAttempt], int, int]:
     profile_res = await db.execute(
         select(DiagnosticProfile).where(DiagnosticProfile.user_id == user.id)
     )
@@ -90,54 +83,106 @@ async def _load_progress_context(
     best_by_stage: dict[int, int] = {}
     week_ago = datetime.now(timezone.utc) - timedelta(days=7)
     weekly_free_used = 0
+    passing_attempts: list[StageAttempt] = []
 
     for attempt in attempts:
-        prev = best_by_stage.get(attempt.stage_number, -1)
-        if attempt.score > prev:
-            best_by_stage[attempt.stage_number] = attempt.score
-        if attempt.completed_at >= week_ago:
+        if attempt.score > 0:
+            passing_attempts.append(attempt)
+            prev = best_by_stage.get(attempt.stage_number, -1)
+            if attempt.score > prev:
+                best_by_stage[attempt.stage_number] = attempt.score
+        ts = attempt.completed_at
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=timezone.utc)
+        if ts >= week_ago and attempt.score > 0:
             weekly_free_used += 1
 
-    return baseline, best_by_stage, weekly_free_used
+    eff_tz = tz_name or user.timezone_name or "UTC"
+    streak_summary = compute_streaks(
+        [(a.completed_at, a.points_earned) for a in passing_attempts],
+        tz_name=eff_tz,
+    )
+
+    return (
+        baseline,
+        best_by_stage,
+        weekly_free_used,
+        passing_attempts,
+        streak_summary.current_streak,
+        streak_summary.longest_streak,
+    )
 
 
 @router.get("/timeline", response_model=TimelineResponse)
 async def get_timeline(
+    tz: str | None = Query(default=None, max_length=64),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> TimelineResponse:
-    baseline, best_by_stage, weekly_free_used = await _load_progress_context(
-        db, current_user
-    )
+    if tz and tz != current_user.timezone_name:
+        current_user.timezone_name = tz[:64]
+
+    (
+        baseline,
+        best_by_stage,
+        weekly_free_used,
+        _,
+        canonical_streak,
+        longest_streak,
+    ) = await _load_progress_context(db, current_user, tz)
+
+    if current_user.streak_days != canonical_streak:
+        current_user.streak_days = canonical_streak
+        await db.commit()
+    elif tz:
+        await db.commit()
 
     completed_numbers = {num for num, sc in best_by_stage.items() if sc > 0}
     highest_completed = max(completed_numbers, default=0)
 
     stages: list[StageNode] = []
+    total_stars = 0
+    max_stars = 0
     for meta in STAGE_CATALOG:
-        num = meta["stage_number"]
-        requires_pro = meta["requires_pro"]
+        num = int(meta["stage_number"])
+        requires_pro = bool(meta["requires_pro"])
+        ex_meta = EXERCISE_BY_STAGE.get(num)
+        stage_max_stars = ex_meta.max_stars if ex_meta else 3
+        max_stars += stage_max_stars
 
         if num in completed_numbers:
             node_status = "completed"
+            best_sc = best_by_stage.get(num)
+            stars = score_to_stars(best_sc or 0, stage_max_stars)
+            total_stars += stars
         elif requires_pro and not current_user.is_lifetime_pro:
             node_status = "pro_locked"
+            best_sc = None
+            stars = 0
         elif num == highest_completed + 1:
             node_status = "current"
+            best_sc = None
+            stars = 0
         else:
             node_status = "locked"
+            best_sc = None
+            stars = 0
 
         stages.append(
             StageNode(
                 stage_number=num,
-                title=meta["title"],
-                subtitle=meta["subtitle"],
-                pillar=meta["pillar"],
-                duration_label=meta["duration_label"],
-                xp_reward=meta["xp_reward"],
+                exercise_id=str(meta["exercise_id"]),
+                title=str(meta["title"]),
+                subtitle=str(meta["subtitle"]),
+                pillar=str(meta["pillar"]),
+                duration_label=str(meta["duration_label"]),
+                xp_reward=int(meta["xp_reward"]),
                 requires_pro=requires_pro,
                 status=node_status,
-                best_score=best_by_stage.get(num) if num in completed_numbers else None,
+                best_score=best_sc,
+                best_stars=stars,
+                max_stars=stage_max_stars,
+                difficulty=ex_meta.difficulty if ex_meta else "beginner",
             )
         )
 
@@ -150,12 +195,15 @@ async def get_timeline(
 
     return TimelineResponse(
         clarity_points=current_user.clarity_points,
-        streak_days=current_user.streak_days,
+        streak_days=canonical_streak,
+        longest_streak=longest_streak,
         is_lifetime_pro=current_user.is_lifetime_pro,
         baseline_score=baseline,
         clarity_score=clarity_score,
         mental_power_gain_pct=gain_pct,
         completed_stages_count=completed_count,
+        total_stars=total_stars,
+        max_stars=max_stars,
         weekly_free_used=min(weekly_free_used, WEEKLY_FREE_LIMIT),
         weekly_free_limit=WEEKLY_FREE_LIMIT,
         should_show_paywall=should_show_paywall,
@@ -185,44 +233,45 @@ async def complete_stage(
             detail="Unlock Lifetime Pro to access Stages 4 and beyond.",
         )
 
-    if payload.score <= 0:
-        points_earned = 0
-    else:
-        base_xp = stage_meta["xp_reward"]
-        points_earned = max(40, round(base_xp * (0.5 + 0.5 * (payload.score / 100))))
-
-        attempt = StageAttempt(
-            user_id=current_user.id,
-            stage_number=stage_number,
-            score=payload.score,
-            points_earned=points_earned,
-        )
-        db.add(attempt)
-
-        current_user.clarity_points += points_earned
-        if current_user.streak_days == 0:
-            current_user.streak_days = 1
-
-        await db.commit()
-        await db.refresh(current_user)
-
-    baseline, best_by_stage, _ = await _load_progress_context(db, current_user)
-    completed_numbers = {num for num, sc in best_by_stage.items() if sc > 0}
-    gain_pct = len(completed_numbers) * GAIN_PER_STAGE_PCT
-    clarity_score = min(99, baseline + gain_pct)
-    should_show_paywall = (
-        not current_user.is_lifetime_pro and {1, 2, 3}.issubset(completed_numbers)
+    outcome = await record_stage_completion(
+        db=db,
+        user=current_user,
+        stage_number=stage_number,
+        score=payload.score,
+        idempotency_key=payload.idempotency_key,
+        tz_name=payload.tz,
     )
 
     return CompleteStageResponse(
-        stage_number=stage_number,
-        score=payload.score,
-        points_earned=points_earned,
-        total_clarity_points=current_user.clarity_points,
-        streak_days=current_user.streak_days,
-        clarity_score=clarity_score,
-        mental_power_gain_pct=gain_pct,
-        should_show_paywall=should_show_paywall,
+        stage_number=outcome.stage_number,
+        score=outcome.score,
+        earned_stars=outcome.earned_stars,
+        max_stars=outcome.max_stars,
+        points_earned=outcome.points_earned,
+        cognitive_points_earned=outcome.cognitive_points_earned,
+        skill_contributions=[
+            SkillContributionOut(
+                dimension=item.dimension,
+                name=item.name,
+                points=item.points,
+            )
+            for item in outcome.skill_contributions
+        ],
+        is_replay_without_gain=outcome.is_replay_without_gain,
+        newly_unlocked_achievements=[
+            AchievementUnlockOut(
+                id=a.id,
+                name=a.name,
+                description=a.description,
+                icon_key=a.icon_key,
+            )
+            for a in outcome.newly_unlocked_achievements
+        ],
+        total_clarity_points=outcome.total_clarity_points,
+        streak_days=outcome.streak_days,
+        clarity_score=outcome.clarity_score,
+        mental_power_gain_pct=outcome.mental_power_gain_pct,
+        should_show_paywall=outcome.should_show_paywall,
     )
 
 
@@ -277,145 +326,286 @@ async def sync_guest_signal(
         )
 
     score = round((payload.rounds_correct / payload.rounds_total) * 100)
-    stage1_xp = STAGE_CATALOG[0]["xp_reward"]
-    points_earned = max(40, round(stage1_xp * (0.5 + 0.5 * (score / 100))))
-
-    attempt = StageAttempt(
-        user_id=current_user.id,
+    outcome = await record_stage_completion(
+        db=db,
+        user=current_user,
         stage_number=1,
         score=score,
-        points_earned=points_earned,
+        idempotency_key=f"guest-{payload.attempt_id}",
     )
-    db.add(attempt)
-
-    current_user.clarity_points += points_earned
-    if current_user.streak_days == 0:
-        current_user.streak_days = 1
-
-    await db.commit()
-    await db.refresh(current_user)
 
     return GuestSyncResponse(
         synced=True,
         applied=True,
         reason="imported",
         stage_number=1,
-        score=score,
-        points_awarded=points_earned,
-        total_clarity_points=current_user.clarity_points,
-        streak_days=current_user.streak_days,
+        score=outcome.score,
+        points_awarded=outcome.points_earned,
+        total_clarity_points=outcome.total_clarity_points,
+        streak_days=outcome.streak_days,
     )
 
 
 @router.get("/stats", response_model=StatsResponse)
 async def get_stats(
+    tz: str | None = Query(default=None, max_length=64),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> StatsResponse:
-    profile_res = await db.execute(
-        select(DiagnosticProfile).where(DiagnosticProfile.user_id == current_user.id)
-    )
-    profile = profile_res.scalar_one_or_none()
-    baseline = profile.baseline_score if profile else 42
+    await seed_reference_tables(db)
+
+    effective_tz = tz or current_user.timezone_name or "UTC"
+    if tz and tz != current_user.timezone_name:
+        current_user.timezone_name = tz[:64]
 
     attempts_res = await db.execute(
         select(StageAttempt).where(StageAttempt.user_id == current_user.id)
     )
     attempts = list(attempts_res.scalars().all())
+    passing_attempts = [a for a in attempts if a.score > 0]
 
-    xp_by_day: dict[str, int] = {}
-    best_by_stage: dict[int, int] = {}
-    unique_dates = set()
+    streak_summary = compute_streaks(
+        [(a.completed_at, a.points_earned) for a in passing_attempts],
+        tz_name=effective_tz,
+    )
+    if current_user.streak_days != streak_summary.current_streak:
+        current_user.streak_days = streak_summary.current_streak
 
-    for attempt in attempts:
-        day_str = attempt.completed_at.astimezone(timezone.utc).date().isoformat()
-        unique_dates.add(day_str)
-        xp_by_day[day_str] = xp_by_day.get(day_str, 0) + attempt.points_earned
-        prev = best_by_stage.get(attempt.stage_number, -1)
-        if attempt.score > prev:
-            best_by_stage[attempt.stage_number] = attempt.score
+    best_res = await db.execute(
+        select(UserExerciseBest).where(UserExerciseBest.user_id == current_user.id)
+    )
+    best_rows = list(best_res.scalars().all())
 
-    sorted_dates = sorted(unique_dates)
+    # If user has passing attempts but no best rows yet, reconstruct inline cleanly
+    if passing_attempts and not best_rows:
+        best_map: dict[int, StageAttempt] = {}
+        for att in passing_attempts:
+            prev = best_map.get(att.stage_number)
+            if prev is None or att.score > prev.score:
+                best_map[att.stage_number] = att
+        for stage_num, att in best_map.items():
+            ex_meta = EXERCISE_BY_STAGE.get(stage_num)
+            if ex_meta is None:
+                continue
+            stars = score_to_stars(att.score, ex_meta.max_stars)
+            row = UserExerciseBest(
+                user_id=current_user.id,
+                exercise_id=ex_meta.exercise_id,
+                stage_number=stage_num,
+                best_score=att.score,
+                best_stars=stars,
+                max_stars=ex_meta.max_stars,
+                best_training_points=round(
+                    ex_meta.base_cognitive_points
+                    * (stars / ex_meta.max_stars),
+                    4,
+                ),
+                difficulty=ex_meta.difficulty,
+                metadata_version=ex_meta.metadata_version,
+                scoring_version=ex_meta.scoring_version,
+                first_completed_at=att.completed_at,
+                best_achieved_at=att.completed_at,
+            )
+            db.add(row)
+            best_rows.append(row)
+        await db.flush()
 
-    # Compute current & longest streak from check-in dates
-    longest_streak = 0
-    running = 0
-    prev_date = None
-    for d_str in sorted_dates:
-        d = datetime.fromisoformat(d_str).date()
-        if prev_date is not None and (d - prev_date).days == 1:
-            running += 1
-        else:
-            running = 1
-        longest_streak = max(longest_streak, running)
-        prev_date = d
+    profile = compute_proficiency_profile(
+        [
+            BestPerfInput(
+                exercise_id=b.exercise_id,
+                best_stars=b.best_stars,
+                max_stars=b.max_stars,
+                difficulty=b.difficulty,
+            )
+            for b in best_rows
+        ],
+        EXERCISE_BY_ID,
+    )
 
-    today = datetime.now(timezone.utc).date()
-    current_streak = 0
-    cursor = today
-    if cursor.isoformat() not in unique_dates:
-        cursor = today - timedelta(days=1)
-    while cursor.isoformat() in unique_dates:
-        current_streak += 1
-        cursor -= timedelta(days=1)
-    current_streak = max(current_streak, current_user.streak_days if unique_dates else 0)
-    longest_streak = max(longest_streak, current_streak)
+    ledger_res = await db.execute(
+        select(CognitivePointLedger).where(
+            CognitivePointLedger.user_id == current_user.id,
+            CognitivePointLedger.scoring_version == SCORING_VERSION,
+        )
+    )
+    tp_totals: dict[str, float] = {d: 0.0 for d in COGNITIVE_DIMENSIONS}
+    for row in ledger_res.scalars().all():
+        if row.dimension in tp_totals:
+            tp_totals[row.dimension] += float(row.points_delta)
 
-    # Last 7 days XP series
-    day_names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-    weekly_xp: list[DailyXpPoint] = []
-    for offset in range(6, -1, -1):
-        d = today - timedelta(days=offset)
-        d_str = d.isoformat()
-        weekly_xp.append(
-            DailyXpPoint(
-                date=d_str,
-                day_label=day_names[d.weekday()],
-                xp=xp_by_day.get(d_str, 0),
+    now = datetime.now(timezone.utc)
+    weekly_snap = await ensure_previous_week_snapshot(
+        db, current_user, passing_attempts, effective_tz, now
+    )
+    await upsert_current_snapshot(db, current_user, profile, tp_totals, now)
+    baseline_snap = await maybe_create_or_update_baseline(
+        db, current_user, best_rows, profile, tp_totals, now, source="computed"
+    )
+
+    completed_stages = {b.stage_number for b in best_rows if b.best_stars > 0}
+    chapter1_completed = len(completed_stages.intersection({1, 2, 3, 4, 5}))
+    chapter1_total = len(STAGE_CATALOG)
+    chapter1_done = {1, 2, 3, 4, 5}.issubset(completed_stages)
+
+    assessed_scores = [
+        int(round(profile.scores_map[d]))
+        for d in COGNITIVE_DIMENSIONS
+        if profile.scores_map.get(d) is not None
+    ]
+    eval_ctx = AchievementEvalContext(
+        workouts_completed=len(passing_attempts),
+        chapter1_completed=chapter1_done,
+        unique_exercises_completed=len([b for b in best_rows if b.best_stars > 0]),
+        max_star_unique_exercises=len(
+            [b for b in best_rows if b.best_stars >= b.max_stars]
+        ),
+        longest_streak_days=streak_summary.longest_streak,
+        total_xp=current_user.clarity_points,
+        all_six_min_proficiency=(
+            min(assessed_scores) if len(assessed_scores) == 6 else 0
+        ),
+    )
+    _, unlocked_map = await sync_user_achievements(
+        db, current_user.id, eval_ctx, unlock_source="backfilled", now=now
+    )
+    await db.commit()
+
+    weekly_scores = weekly_snap.scores if weekly_snap else None
+    baseline_scores = baseline_snap.scores if baseline_snap else None
+    has_weekly_comparison = bool(
+        weekly_scores
+        and any(weekly_scores.get(d) is not None for d in COGNITIVE_DIMENSIONS)
+    )
+    has_baseline = bool(
+        baseline_scores
+        and any(baseline_scores.get(d) is not None for d in COGNITIVE_DIMENSIONS)
+    )
+
+    dimension_stats: list[CognitiveDimensionStat] = []
+    for dim in COGNITIVE_DIMENSIONS:
+        dp = profile.dimensions[dim]
+        meta_info = DIMENSION_META[dim]
+        dimension_stats.append(
+            CognitiveDimensionStat(
+                dimension=dim,
+                name=meta_info.name,
+                short_label=meta_info.short_label,
+                description=meta_info.description,
+                current_score=dp.score,
+                previous_week_score=(
+                    weekly_scores.get(dim) if weekly_scores else None
+                ),
+                baseline_score=(
+                    baseline_scores.get(dim) if baseline_scores else None
+                ),
+                assessed=dp.assessed,
+                exercise_count=dp.exercise_count,
+                min_exercises=dp.min_exercises,
+                exposure=round(dp.exposure, 2),
+                min_exposure=dp.min_exposure,
+                training_points=round(tp_totals.get(dim, 0.0), 1),
             )
         )
 
-    # Pillar breakdown
-    stage_pillar_map = {s["stage_number"]: s["pillar"] for s in STAGE_CATALOG}
-    pillar_scores_map: dict[str, list[int]] = {"focus": [], "logic": [], "synthesis": []}
-    for stage_num, score in best_by_stage.items():
-        p = stage_pillar_map.get(stage_num)
-        if p:
-            pillar_scores_map[p].append(score)
+    insight = generate_cognitive_insight(
+        profile.scores_map, weekly_scores, profile.coverage_map
+    )
 
-    pillar_labels = {
-        "focus": "Focus & Signal",
-        "logic": "Structured Logic",
-        "synthesis": "Creative Synthesis",
-    }
-    pillar_stats = [
-        PillarStat(
-            pillar=p,
-            label=pillar_labels[p],
-            score=(
-                round(sum(scores) / len(scores))
-                if scores
-                else max(25, baseline - 5)
-            ),
+    eval_results = evaluate_achievements(eval_ctx)
+    eval_by_id = {r.spec.id: r for r in eval_results}
+    achievement_items: list[AchievementItemOut] = []
+    for spec in sorted(ACHIEVEMENT_SEED, key=lambda s: s.display_order):
+        ua = unlocked_map.get(spec.id)
+        ev = eval_by_id.get(spec.id)
+        achievement_items.append(
+            AchievementItemOut(
+                id=spec.id,
+                name=spec.name,
+                description=spec.description,
+                condition_type=spec.condition_type,
+                threshold=spec.threshold,
+                icon_key=spec.icon_key,
+                display_order=spec.display_order,
+                unlocked=ua is not None,
+                unlocked_at=ua.unlocked_at.isoformat() if ua else None,
+                unlock_source=ua.unlock_source if ua else None,
+                celebrated=bool(ua and ua.celebrated_at is not None),
+                progress_value=ua.progress_value if ua else (ev.progress_value if ev else 0),
+            )
         )
-        for p, scores in pillar_scores_map.items()
+
+    total_stars = sum(b.best_stars for b in best_rows if b.best_stars > 0)
+    max_stars = sum(EXERCISE_BY_STAGE[s["stage_number"]].max_stars for s in STAGE_CATALOG)
+    display_name = (
+        current_user.display_name.strip()
+        if current_user.display_name and current_user.display_name.strip()
+        else current_user.email.split("@")[0]
+    )
+
+    week_points = [
+        DailyXpPoint(
+            date=wd.date,
+            day_label=wd.day_label,
+            xp=wd.xp,
+            status=wd.status,
+            is_today=wd.is_today,
+            is_future=wd.is_future,
+        )
+        for wd in streak_summary.week_days
     ]
 
-    completed_positive = {num for num, sc in best_by_stage.items() if sc > 0}
-    gain_pct = len(completed_positive) * GAIN_PER_STAGE_PCT
-    clarity_score = min(99, baseline + gain_pct)
-    member_since = current_user.created_at.strftime("%b %Y")
-
     return StatsResponse(
+        display_name=display_name,
         email=current_user.email,
-        member_since=member_since,
+        member_since=current_user.created_at.strftime("%b %Y"),
         is_lifetime_pro=current_user.is_lifetime_pro,
-        clarity_score=clarity_score,
+        current_chapter_label=(
+            f"Chapter 1 · {chapter1_completed}/{chapter1_total} stages"
+        ),
         total_xp=current_user.clarity_points,
-        total_workouts=len(attempts),
-        current_streak=current_streak,
-        longest_streak=longest_streak,
-        checkin_dates=sorted_dates,
-        weekly_xp=weekly_xp,
-        pillar_stats=pillar_stats,
+        total_workouts=len(passing_attempts),
+        total_stars=total_stars,
+        max_stars=max_stars,
+        current_streak=streak_summary.current_streak,
+        longest_streak=streak_summary.longest_streak,
+        checkin_dates=streak_summary.checkin_dates,
+        weekly_xp=week_points,
+        week_total_xp=streak_summary.week_total_xp,
+        streak_strip=week_points,
+        cognitive_profile=CognitiveProfilePayload(
+            scoring_version=SCORING_VERSION,
+            assessed_count=profile.assessed_count,
+            total_dimensions=len(COGNITIVE_DIMENSIONS),
+            chapter1_completed=chapter1_completed,
+            chapter1_total=chapter1_total,
+            has_weekly_comparison=has_weekly_comparison,
+            has_baseline=has_baseline,
+            insight=insight,
+            dimensions=dimension_stats,
+        ),
+        achievements=achievement_items,
     )
+
+
+@router.post("/achievements/ack")
+async def acknowledge_achievements(
+    payload: AckAchievementsPayload,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, int]:
+    now = datetime.now(timezone.utc)
+    res = await db.execute(
+        select(UserAchievement).where(
+            UserAchievement.user_id == current_user.id,
+            UserAchievement.achievement_id.in_(payload.achievement_ids),
+            UserAchievement.celebrated_at.is_(None),
+        )
+    )
+    updated = 0
+    for row in res.scalars().all():
+        row.celebrated_at = now
+        updated += 1
+    if updated > 0:
+        await db.commit()
+    return {"acknowledged": updated}

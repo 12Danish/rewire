@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 class StageNode(BaseModel):
     stage_number: int
+    exercise_id: str | None = None
     title: str
     subtitle: str
     pillar: str
@@ -14,16 +15,22 @@ class StageNode(BaseModel):
     requires_pro: bool
     status: str  # "completed" | "current" | "locked" | "pro_locked"
     best_score: int | None = None
+    best_stars: int = 0
+    max_stars: int = 3
+    difficulty: str = "beginner"
 
 
 class TimelineResponse(BaseModel):
     clarity_points: int
     streak_days: int
+    longest_streak: int = 0
     is_lifetime_pro: bool
     baseline_score: int
     clarity_score: int
     mental_power_gain_pct: int
     completed_stages_count: int
+    total_stars: int = 0
+    max_stars: int = 15
     weekly_free_used: int
     weekly_free_limit: int
     should_show_paywall: bool
@@ -32,12 +39,33 @@ class TimelineResponse(BaseModel):
 
 class CompleteStagePayload(BaseModel):
     score: int = Field(default=85, ge=0, le=100)
+    idempotency_key: str | None = Field(default=None, max_length=128)
+    tz: str | None = Field(default=None, max_length=64)
+
+
+class SkillContributionOut(BaseModel):
+    dimension: str
+    name: str
+    points: int
+
+
+class AchievementUnlockOut(BaseModel):
+    id: str
+    name: str
+    description: str
+    icon_key: str
 
 
 class CompleteStageResponse(BaseModel):
     stage_number: int
     score: int
+    earned_stars: int = 0
+    max_stars: int = 3
     points_earned: int
+    cognitive_points_earned: int = 0
+    skill_contributions: list[SkillContributionOut] = []
+    is_replay_without_gain: bool = False
+    newly_unlocked_achievements: list[AchievementUnlockOut] = []
     total_clarity_points: int
     streak_days: int
     clarity_score: int
@@ -47,28 +75,82 @@ class CompleteStageResponse(BaseModel):
 
 class DailyXpPoint(BaseModel):
     date: str  # YYYY-MM-DD
-    day_label: str  # Mon, Tue, ...
+    day_label: str  # Mon..Sun
     xp: int
+    status: str = "missed"  # "completed" | "today" | "missed" | "future"
+    is_today: bool = False
+    is_future: bool = False
 
 
-class PillarStat(BaseModel):
-    pillar: str
-    label: str
-    score: int  # 0-100
+class CognitiveDimensionStat(BaseModel):
+    dimension: str
+    name: str
+    short_label: str
+    description: str
+    current_score: float | None = None
+    previous_week_score: float | None = None
+    baseline_score: float | None = None
+    assessed: bool = False
+    exercise_count: int = 0
+    min_exercises: int = 3
+    exposure: float = 0.0
+    min_exposure: float = 1.0
+    training_points: float = 0.0
+
+
+class CognitiveProfilePayload(BaseModel):
+    scoring_version: int = 1
+    assessed_count: int = 0
+    total_dimensions: int = 6
+    chapter1_completed: int = 0
+    chapter1_total: int = 5
+    has_weekly_comparison: bool = False
+    has_baseline: bool = False
+    insight: str | None = None
+    tooltip: str = (
+        "Your cognitive profile reflects your performance across Rewire exercises. "
+        "It is not an IQ test or clinical assessment."
+    )
+    dimensions: list[CognitiveDimensionStat]
+
+
+class AchievementItemOut(BaseModel):
+    id: str
+    name: str
+    description: str
+    condition_type: str
+    threshold: int
+    icon_key: str
+    display_order: int
+    unlocked: bool
+    unlocked_at: str | None = None
+    unlock_source: str | None = None
+    celebrated: bool = False
+    progress_value: int = 0
 
 
 class StatsResponse(BaseModel):
+    display_name: str
     email: str
     member_since: str
     is_lifetime_pro: bool
-    clarity_score: int
+    current_chapter_label: str
     total_xp: int
     total_workouts: int
+    total_stars: int
+    max_stars: int
     current_streak: int
     longest_streak: int
     checkin_dates: list[str]
     weekly_xp: list[DailyXpPoint]
-    pillar_stats: list[PillarStat]
+    week_total_xp: int
+    streak_strip: list[DailyXpPoint]
+    cognitive_profile: CognitiveProfilePayload
+    achievements: list[AchievementItemOut]
+
+
+class AckAchievementsPayload(BaseModel):
+    achievement_ids: list[str] = Field(..., min_length=1, max_length=20)
 
 
 class GuestSyncPayload(BaseModel):

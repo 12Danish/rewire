@@ -16,14 +16,16 @@ from app.core.security import (
     normalize_email,
     verify_magic_code_hash,
 )
-from app.models.tables import MagicCode, User
+from app.models.tables import MagicCode, StageAttempt, User
 from app.schemas.auth import (
     RequestCodePayload,
     RequestCodeResponse,
+    UpdateProfilePayload,
     UserResponse,
     VerifyCodePayload,
     VerifyCodeResponse,
 )
+from app.services.streaks import compute_streaks
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -136,5 +138,44 @@ async def verify_code(
 
 
 @router.get("/me", response_model=UserResponse)
-async def get_me(current_user: User = Depends(get_current_user)) -> UserResponse:
+async def get_me(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> UserResponse:
+    attempts_res = await db.execute(
+        select(StageAttempt).where(
+            StageAttempt.user_id == current_user.id,
+            StageAttempt.score > 0,
+        )
+    )
+    passing = list(attempts_res.scalars().all())
+    streak_summary = compute_streaks(
+        [(a.completed_at, a.points_earned) for a in passing],
+        tz_name=current_user.timezone_name,
+    )
+    if current_user.streak_days != streak_summary.current_streak:
+        current_user.streak_days = streak_summary.current_streak
+        await db.commit()
+    return UserResponse.from_orm_user(current_user, streak_override=streak_summary.current_streak)
+
+
+@router.patch("/profile", response_model=UserResponse)
+async def update_profile(
+    payload: UpdateProfilePayload,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> UserResponse:
+    if payload.display_name is not None:
+        cleaned = payload.display_name.strip()
+        if not cleaned:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Display name cannot be blank.",
+            )
+        current_user.display_name = cleaned[:80]
+    if payload.timezone_name is not None:
+        current_user.timezone_name = payload.timezone_name.strip()[:64] or "UTC"
+
+    await db.commit()
+    await db.refresh(current_user)
     return UserResponse.from_orm_user(current_user)
