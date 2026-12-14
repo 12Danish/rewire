@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
   Extrapolation,
@@ -10,12 +10,12 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText, Button } from '@/components';
-import { NeuralNetwork } from '@/features/awakening/components/NeuralNetwork';
+import { CorticalBrain } from '@/features/awakening/components/CorticalBrain';
 import {
   REDUCED_TIMELINE_MS,
   TIMELINE_MS,
 } from '@/features/awakening/constants';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, layout, spacing } from '@/theme';
 
 interface NeuralSceneProps {
   elapsedMs: SharedValue<number>;
@@ -33,6 +33,10 @@ export function NeuralScene({
   onStartThinking,
 }: NeuralSceneProps) {
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+
+  // Reserve clean editorial room at top (controls) and bottom (frameless CTA)
+  const brainMaxHeight = Math.max(220, height - insets.top - insets.bottom - 265);
 
   const sceneOpacityStyle = useAnimatedStyle(() => {
     if (reducedMotion) {
@@ -72,7 +76,7 @@ export function NeuralScene({
       Extrapolation.CLAMP
     );
     const overshoot = Easing.out(Easing.back(1.25))(progress);
-    const translateY = 110 * (1 - overshoot);
+    const translateY = 96 * (1 - overshoot);
     const opacity = interpolate(progress, [0, 0.25, 1], [0, 1, 1]);
 
     return {
@@ -84,35 +88,41 @@ export function NeuralScene({
   return (
     <Animated.View
       pointerEvents="box-none"
-      style={[styles.container, sceneOpacityStyle]}
+      style={[
+        styles.container,
+        {
+          paddingTop: Math.max(insets.top, spacing.base) + spacing['2xl'],
+          paddingBottom: Math.max(insets.bottom, spacing.base) + spacing.lg,
+        },
+        sceneOpacityStyle,
+      ]}
     >
-      <NeuralNetwork
-        elapsedMs={elapsedMs}
-        active={active}
-        reducedMotion={reducedMotion}
-      />
+      {/* Upper-Middle Centered Anatomical Cortical Brain */}
+      <View style={styles.brainStage} pointerEvents="none">
+        <CorticalBrain
+          elapsedMs={elapsedMs}
+          active={active}
+          reducedMotion={reducedMotion}
+          maxHeight={brainMaxHeight}
+        />
+      </View>
 
+      {/* Frameless Editorial Poster CTA Directly on Warm Cream */}
       <Animated.View
         pointerEvents={ctaVisible ? 'auto' : 'none'}
-        style={[
-          styles.ctaDockOuter,
-          { paddingBottom: Math.max(insets.bottom, spacing.base) + spacing.base },
-          ctaDockStyle,
-        ]}
+        style={[styles.ctaBlock, ctaDockStyle]}
       >
-        <View style={styles.ctaCard}>
-          <AppText variant="pageHeading" style={styles.heading}>
-            Your mind. Your move.
-          </AppText>
-          <Button label="Start thinking →" onPress={onStartThinking} />
-          <AppText
-            variant="supporting"
-            tone="secondary"
-            style={styles.microcopy}
-          >
-            Train your thinking muscles independently.
-          </AppText>
-        </View>
+        <AppText variant="pageHeading" style={styles.heading}>
+          Your mind. Your move.
+        </AppText>
+        <Button label="Start thinking →" onPress={onStartThinking} />
+        <AppText
+          variant="supporting"
+          tone="secondary"
+          style={styles.microcopy}
+        >
+          Train your thinking muscles independently.
+        </AppText>
       </Animated.View>
     </Animated.View>
   );
@@ -126,20 +136,19 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     backgroundColor: colors.background.primary,
-    justifyContent: 'flex-end',
+    paddingHorizontal: layout.screenPaddingX,
+    justifyContent: 'space-between',
     zIndex: 1,
   },
-  ctaDockOuter: {
-    paddingHorizontal: layout.screenPaddingX,
-    zIndex: 10,
+  brainStage: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  ctaCard: {
-    backgroundColor: 'rgba(245, 240, 230, 0.94)',
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
+  ctaBlock: {
     gap: spacing.md,
+    paddingTop: spacing.base,
+    zIndex: 10,
   },
   heading: {
     textAlign: 'center',

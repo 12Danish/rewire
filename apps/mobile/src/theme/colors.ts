@@ -41,6 +41,7 @@ export const colors = {
   neural: {
     dormant: '#C8C2B6',
     active: '#FA6394',
+    pulse: '#FF3B7F',
     halo: 'rgba(250, 99, 148, 0.22)',
     subtle: '#FDE8F0',
   },

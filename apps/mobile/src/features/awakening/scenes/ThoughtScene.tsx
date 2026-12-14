@@ -139,25 +139,25 @@ export function ThoughtScene({
       <FloatingDoodles active={active} reducedMotion={reducedMotion} />
 
       <View style={styles.questionColumn}>
-        <Animated.View style={[styles.line1Wrap, line1Style]}>
+        <Animated.View style={[styles.lineWrap, line1Style]}>
           <AppText variant="heroHeading" style={styles.questionText}>
-            When was the last time
+            Ever feel like you’re not
           </AppText>
         </Animated.View>
 
-        <Animated.View style={[styles.line2Wrap, line2Style]}>
+        <Animated.View style={[styles.lineWrap, line2Style]}>
           <AppText variant="heroHeading" style={styles.questionText}>
-            you solved something
+            using your brain enough
           </AppText>
         </Animated.View>
 
-        <Animated.View style={[styles.line3Wrap, line3Style]}>
+        <Animated.View style={[styles.lineWrap, line3Style]}>
           <AppText
             variant="heroHeading"
             tone="cobalt"
             style={styles.emphasisText}
           >
-            without AI?
+            ever since AI?
           </AppText>
         </Animated.View>
       </View>
@@ -180,28 +180,25 @@ const styles = StyleSheet.create({
   },
   questionColumn: {
     width: '100%',
-    maxWidth: 360,
-    gap: spacing.xs,
+    maxWidth: 340,
+    alignItems: 'center',
+    gap: 2,
     zIndex: 2,
   },
-  line1Wrap: {
-    alignSelf: 'flex-start',
-  },
-  line2Wrap: {
-    alignSelf: 'center',
-  },
-  line3Wrap: {
-    alignSelf: 'flex-end',
-    marginTop: spacing.xs,
+  lineWrap: {
+    alignItems: 'center',
   },
   questionText: {
-    fontSize: 34,
-    lineHeight: 40,
-    letterSpacing: -0.9,
+    fontSize: 31,
+    lineHeight: 38,
+    letterSpacing: -0.8,
+    textAlign: 'center',
   },
   emphasisText: {
-    fontSize: 40,
+    fontSize: 38,
     lineHeight: 44,
-    letterSpacing: -1.1,
+    letterSpacing: -1.0,
+    textAlign: 'center',
+    marginTop: 6,
   },
 });
