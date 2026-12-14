@@ -37,6 +37,13 @@ export const colors = {
     success: '#287A50',
     error: '#B53629',
   },
+
+  neural: {
+    dormant: '#C8C2B6',
+    active: '#FA6394',
+    halo: 'rgba(250, 99, 148, 0.22)',
+    subtle: '#FDE8F0',
+  },
 } as const;
 
 export type Colors = typeof colors;
