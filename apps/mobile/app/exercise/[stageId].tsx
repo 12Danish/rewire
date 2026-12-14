@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Check, Flame, X } from 'lucide-react-native';
+import { Check, Flame, Home, SkipForward, X } from 'lucide-react-native';
 
 import { CompleteStageResponse } from '@/api/client';
 import { AppText, Button, ProgressBar, Surface } from '@/components';
@@ -37,6 +37,7 @@ export default function ExercisePlayerScreen() {
   const exerciseSet = EXERCISE_CATALOG[stageNumber] ?? EXERCISE_CATALOG[2];
   const timeline = useProgressStore((s) => s.timeline);
   const completeStage = useProgressStore((s) => s.completeStage);
+  const skipStage = useProgressStore((s) => s.skipStage);
   const ackAchievements = useProgressStore((s) => s.ackAchievements);
   const loading = useProgressStore((s) => s.loading);
   const error = useProgressStore((s) => s.error);
@@ -112,6 +113,15 @@ export default function ExercisePlayerScreen() {
     setCircuitSummary(null);
     setResult(null);
     setRetryKey((k) => k + 1);
+  };
+
+  const handleSkipStage = async () => {
+    try {
+      await skipStage(stageNumber);
+      router.replace('/(main)/home');
+    } catch {
+      // error stored in progressStore
+    }
   };
 
   const handleCircuitComplete = async (circuitRes: CircuitCompletionResult) => {
@@ -236,7 +246,8 @@ export default function ExercisePlayerScreen() {
     return (
       <CircuitGameScreen
         key={`stage1-${retryKey}`}
-        onExit={() => router.back()}
+        onExit={() => router.replace('/(main)/home')}
+        onSkip={handleSkipStage}
         onComplete={handleCircuitComplete}
         submitting={loading}
         error={error}
@@ -254,12 +265,13 @@ export default function ExercisePlayerScreen() {
         <View style={styles.topSection}>
           <View style={styles.topRow}>
             <Pressable
-              onPress={() => router.back()}
+              onPress={() => router.replace('/(main)/home')}
               hitSlop={12}
               accessibilityRole="button"
-              accessibilityLabel="Exit workout"
+              accessibilityLabel="Back to home"
+              style={styles.homeIconBtn}
             >
-              <X size={22} color={colors.text.secondary} strokeWidth={2.2} />
+              <Home size={18} color={colors.brand.ink} strokeWidth={2.2} />
             </Pressable>
             <ProgressBar
               progress={(roundIdx + (checked ? 1 : 0.35)) / rounds.length}
@@ -278,6 +290,19 @@ export default function ExercisePlayerScreen() {
                 {roundIdx + 1}/{rounds.length}
               </AppText>
             )}
+            <Pressable
+              onPress={handleSkipStage}
+              disabled={loading}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Skip stage"
+              style={styles.skipChip}
+            >
+              <SkipForward size={13} color={colors.text.secondary} strokeWidth={2.2} />
+              <AppText variant="caption" tone="secondary">
+                Skip
+              </AppText>
+            </Pressable>
           </View>
           <AppText variant="label" style={{ color: pillarColor }}>
             STAGE {stageNumber} · {exerciseSet.pillarLabel}
@@ -462,7 +487,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.md,
+    gap: spacing.sm,
+  },
+  homeIconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.full,
+    backgroundColor: colors.background.surface,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  skipChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+    backgroundColor: colors.background.surface,
+    borderWidth: 1,
+    borderColor: colors.border.default,
   },
   comboChip: {
     flexDirection: 'row',

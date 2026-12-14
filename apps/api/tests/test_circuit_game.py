@@ -239,6 +239,67 @@ class CircuitApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual(r_pro.status_code, 403)
 
+    async def test_skip_stage_and_guest_skip_unlock_next_stage(self):
+        token = create_access_token(self.user_id, self.free_email)
+        headers = {"Authorization": f"Bearer {token}"}
+
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            # 1. Guest skips Stage 1 and signs up -> sync-guest unlocks Stage 2 with 0 XP / 0 stars
+            r_guest_skip = await client.post(
+                "/progress/sync-guest",
+                headers=headers,
+                json={
+                    "attempt_id": str(uuid.uuid4()),
+                    "game_type": "circuit",
+                    "puzzle_id": "circuit_001",
+                    "puzzle_version": 1,
+                    "moves": [],
+                    "elapsed_ms": 0,
+                    "skipped": True,
+                },
+            )
+            self.assertEqual(r_guest_skip.status_code, 200)
+            gs_data = r_guest_skip.json()
+            self.assertTrue(gs_data["applied"])
+            self.assertEqual(gs_data["reason"], "skipped")
+            self.assertEqual(gs_data["points_awarded"], 0)
+            self.assertEqual(gs_data["total_clarity_points"], 0)
+
+            r_tl1 = await client.get("/progress/timeline?tz=UTC", headers=headers)
+            self.assertEqual(r_tl1.status_code, 200)
+            tl1 = r_tl1.json()
+            self.assertEqual(tl1["completed_stages_count"], 0)
+            self.assertEqual(tl1["total_stars"], 0)
+            stages1 = {s["stage_number"]: s for s in tl1["stages"]}
+            self.assertEqual(stages1[1]["status"], "completed")
+            self.assertEqual(stages1[1]["best_stars"], 0)
+            self.assertEqual(stages1[2]["status"], "current")
+            self.assertEqual(stages1[3]["status"], "locked")
+
+            # 2. Authenticated user skips Stage 2 -> unlocks Stage 3 with 0 XP / 0 stars
+            r_skip2 = await client.post(
+                "/progress/stages/2/complete",
+                headers=headers,
+                json={
+                    "score": 0,
+                    "skipped": True,
+                    "idempotency_key": f"skip-stage-2-{uuid.uuid4()}",
+                    "tz": "UTC",
+                },
+            )
+            self.assertEqual(r_skip2.status_code, 200)
+            s2_data = r_skip2.json()
+            self.assertEqual(s2_data["earned_stars"], 0)
+            self.assertEqual(s2_data["points_earned"], 0)
+
+            r_tl2 = await client.get("/progress/timeline?tz=UTC", headers=headers)
+            self.assertEqual(r_tl2.status_code, 200)
+            stages2 = {s["stage_number"]: s for s in r_tl2.json()["stages"]}
+            self.assertEqual(stages2[2]["status"], "completed")
+            self.assertEqual(stages2[3]["status"], "current")
+
 
 if __name__ == "__main__":
     unittest.main()

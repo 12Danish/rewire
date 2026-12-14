@@ -4,8 +4,11 @@ import React, { useCallback } from 'react';
 import {
   CircuitCompletionResult,
   CircuitGameScreen,
+  parseGuestCircuitResult,
   serializeGuestCircuitResult,
+  serializeGuestCircuitSkipped,
 } from '@/games/circuit';
+import { generateUuidV4 } from '@/lib/uuid';
 import { useOnboardingStore } from '@/store/onboardingStore';
 
 export default function GuestCircuitScreen() {
@@ -20,5 +23,21 @@ export default function GuestCircuitScreen() {
     [setGuestResultJson, router]
   );
 
-  return <CircuitGameScreen onComplete={handleComplete} />;
+  const handleSkipOrHome = useCallback(async () => {
+    const existing = parseGuestCircuitResult(
+      useOnboardingStore.getState().guestResultJson
+    );
+    if (!existing || existing.skipped || existing.earnedStars === 0) {
+      await setGuestResultJson(serializeGuestCircuitSkipped(generateUuidV4()));
+    }
+    router.replace('/welcome/preview' as Href);
+  }, [setGuestResultJson, router]);
+
+  return (
+    <CircuitGameScreen
+      onExit={handleSkipOrHome}
+      onSkip={handleSkipOrHome}
+      onComplete={handleComplete}
+    />
+  );
 }

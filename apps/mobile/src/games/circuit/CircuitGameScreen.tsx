@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Dimensions,
+  Modal,
   Platform,
   Pressable,
   ScaledSize,
@@ -10,9 +11,9 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { RotateCcw, RotateCw } from 'lucide-react-native';
+import { HelpCircle, RotateCcw, RotateCw, SkipForward, X } from 'lucide-react-native';
 
-import { AppText } from '@/components';
+import { AppText, Button, Surface } from '@/components';
 import { CircuitPuzzleDefinition } from '@/games/circuit/engine';
 import { STAGE_ONE_CIRCUIT_PUZZLE } from '@/games/circuit/puzzles/stageOnePuzzle';
 import { GameHeader, GameHUD } from '@/games/shared/components';
@@ -27,6 +28,7 @@ import { CircuitCompletionResult } from './types';
 interface CircuitGameScreenProps {
   puzzle?: CircuitPuzzleDefinition;
   onExit?: () => void;
+  onSkip?: () => void;
   onComplete: (result: CircuitCompletionResult) => void;
   submitting?: boolean;
   error?: string | null;
@@ -35,6 +37,7 @@ interface CircuitGameScreenProps {
 export function CircuitGameScreen({
   puzzle = STAGE_ONE_CIRCUIT_PUZZLE,
   onExit,
+  onSkip,
   onComplete,
   submitting = false,
   error = null,
@@ -47,6 +50,7 @@ export function CircuitGameScreen({
   );
 
   const [windowDims, setWindowDims] = useState(() => Dimensions.get('window'));
+  const [hintOpen, setHintOpen] = useState(false);
 
   useEffect(() => {
     gameAudio.setMuted(soundMuted);
@@ -93,6 +97,18 @@ export function CircuitGameScreen({
     onExit();
   }, [onExit, abandon]);
 
+  const handleOpenHint = useCallback(() => {
+    gameAudio.play('ui_tap');
+    setHintOpen(true);
+  }, []);
+
+  const handleSkipPress = useCallback(() => {
+    if (!onSkip || !isInteractive || submitting) return;
+    gameAudio.play('ui_tap');
+    abandon();
+    onSkip();
+  }, [onSkip, isInteractive, submitting, abandon]);
+
   const handleRestartPress = useCallback(() => {
     if (!isInteractive) return;
     if (board.moveCount >= 3 && Platform.OS !== 'web') {
@@ -125,6 +141,8 @@ export function CircuitGameScreen({
           soundMuted={soundMuted}
           onToggleMute={handleToggleMute}
           onBack={onExit ? handleExitPress : undefined}
+          backIcon="home"
+          onHint={handleOpenHint}
         />
 
         <View style={styles.titleBlock}>
@@ -184,25 +202,97 @@ export function CircuitGameScreen({
             </AppText>
           ) : null}
 
-          <Pressable
-            onPress={handleRestartPress}
-            disabled={!isInteractive || board.moveCount === 0}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel="Restart puzzle"
-            style={({ pressed }) => [
-              styles.restartBtn,
-              (!isInteractive || board.moveCount === 0) && styles.restartDisabled,
-              pressed && styles.pressed,
-            ]}
-          >
-            <RotateCcw size={14} color={colors.text.secondary} strokeWidth={2.2} />
-            <AppText variant="caption" tone="secondary" style={styles.restartText}>
-              Restart board
-            </AppText>
-          </Pressable>
+          <View style={styles.actionRow}>
+            <Pressable
+              onPress={handleRestartPress}
+              disabled={!isInteractive || board.moveCount === 0}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Restart puzzle"
+              style={({ pressed }) => [
+                styles.restartBtn,
+                (!isInteractive || board.moveCount === 0) && styles.restartDisabled,
+                pressed && styles.pressed,
+              ]}
+            >
+              <RotateCcw size={14} color={colors.text.secondary} strokeWidth={2.2} />
+              <AppText variant="caption" tone="secondary" style={styles.restartText}>
+                Restart board
+              </AppText>
+            </Pressable>
+
+            {onSkip ? (
+              <Pressable
+                onPress={handleSkipPress}
+                disabled={!isInteractive || submitting}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Skip stage and unlock next stage"
+                style={({ pressed }) => [
+                  styles.skipBtn,
+                  (!isInteractive || submitting) && styles.restartDisabled,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <SkipForward size={14} color={colors.brand.cobalt} strokeWidth={2.2} />
+                <AppText variant="caption" tone="cobalt" style={styles.restartText}>
+                  Skip stage
+                </AppText>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
       </View>
+
+      <Modal
+        visible={hintOpen}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setHintOpen(false)}
+      >
+        <View style={styles.hintBackdrop}>
+          <Pressable
+            style={styles.hintDismissArea}
+            onPress={() => setHintOpen(false)}
+          />
+          <Surface tone="surface" style={styles.hintCard}>
+            <View style={styles.hintHeader}>
+              <View style={styles.hintTitleRow}>
+                <HelpCircle size={18} color={colors.brand.cobalt} strokeWidth={2.3} />
+                <AppText variant="cardHeading">How to play circuit.</AppText>
+              </View>
+              <Pressable
+                onPress={() => setHintOpen(false)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Close hint"
+                style={styles.hintCloseBtn}
+              >
+                <X size={16} color={colors.text.secondary} strokeWidth={2.2} />
+              </Pressable>
+            </View>
+
+            <AppText variant="body" tone="secondary">
+              Tap any wire tile to rotate it clockwise and guide electricity from the blue power source to the light bulb.
+            </AppText>
+
+            <Surface tone="stone" style={styles.hintTipBox}>
+              <AppText variant="supporting" tone="primary" style={styles.hintTipText}>
+                You do not have to use all the tiles. Just make a continuous path to light up the bulb!
+              </AppText>
+            </Surface>
+
+            <Button
+              label="Got it"
+              onPress={() => {
+                gameAudio.play('ui_tap');
+                setHintOpen(false);
+              }}
+            />
+          </Surface>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -268,6 +358,12 @@ const styles = StyleSheet.create({
   errorText: {
     textAlign: 'center',
   },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
   restartBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -280,6 +376,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border.default,
   },
+  skipBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: radius.full,
+    backgroundColor: colors.interactive.primarySubtle,
+    borderWidth: 1,
+    borderColor: '#C5CEF5',
+  },
   restartDisabled: {
     opacity: 0.45,
   },
@@ -288,5 +396,51 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.72,
+  },
+  hintBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(23, 23, 23, 0.42)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: layout.screenPaddingX,
+  },
+  hintDismissArea: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
+  hintCard: {
+    width: '100%',
+    maxWidth: 340,
+    gap: spacing.md,
+  },
+  hintHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  hintTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  hintCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.full,
+    backgroundColor: colors.background.primary,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hintTipBox: {
+    padding: spacing.md,
+  },
+  hintTipText: {
+    fontWeight: '600',
   },
 });

@@ -45,6 +45,7 @@ interface ProgressState {
       circuit?: CircuitSubmissionPayload;
     }
   ) => Promise<CompleteStageResponse>;
+  skipStage: (stageNumber: number) => Promise<CompleteStageResponse>;
   ackAchievements: (achievementIds: string[]) => Promise<void>;
   consumeCelebration: () => void;
   resetProgress: () => void;
@@ -178,6 +179,36 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Failed to record stage attempt';
+      set({ loading: false, error: message });
+      throw err;
+    }
+  },
+
+  skipStage: async (stageNumber) => {
+    const token = useAuthStore.getState().token;
+    if (!token) throw new Error('Not authenticated');
+
+    const idempotencyKey = generateUuidV4();
+    set({ loading: true, error: null });
+    try {
+      const result = await completeStageApi(
+        token,
+        stageNumber,
+        0,
+        idempotencyKey,
+        undefined,
+        true
+      );
+      const timeline = await fetchTimelineApi(token);
+      set({
+        timeline,
+        pendingCelebration: null,
+        loading: false,
+      });
+      return result;
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to skip stage';
       set({ loading: false, error: message });
       throw err;
     }

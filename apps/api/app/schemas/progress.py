@@ -54,6 +54,7 @@ class CompleteStagePayload(BaseModel):
     idempotency_key: str | None = Field(default=None, max_length=128)
     tz: str | None = Field(default=None, max_length=64)
     circuit: CircuitSubmissionIn | None = None
+    skipped: bool = False
 
 
 class SkillContributionOut(BaseModel):
@@ -171,8 +172,9 @@ class GuestSyncPayload(BaseModel):
     game_type: Literal["circuit"] = "circuit"
     puzzle_id: str = Field(default="circuit_001", min_length=1, max_length=64)
     puzzle_version: int = Field(default=1, ge=1, le=20)
-    moves: list[CircuitMoveIn] = Field(..., min_length=1, max_length=500)
-    elapsed_ms: int = Field(ge=0, le=3_600_000)
+    moves: list[CircuitMoveIn] = Field(default_factory=list, max_length=500)
+    elapsed_ms: int = Field(default=0, ge=0, le=3_600_000)
+    skipped: bool = False
 
 
 class GuestSyncResponse(BaseModel):

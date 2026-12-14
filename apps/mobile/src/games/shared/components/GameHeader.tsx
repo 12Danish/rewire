@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { ArrowLeft, Volume2, VolumeX } from 'lucide-react-native';
+import { ArrowLeft, HelpCircle, Home, Volume2, VolumeX } from 'lucide-react-native';
 
 import { AppText } from '@/components';
 import { colors, radius, spacing } from '@/theme';
@@ -10,6 +10,8 @@ interface GameHeaderProps {
   soundMuted: boolean;
   onToggleMute: () => void;
   onBack?: () => void;
+  backIcon?: 'back' | 'home';
+  onHint?: () => void;
 }
 
 export function GameHeader({
@@ -17,6 +19,8 @@ export function GameHeader({
   soundMuted,
   onToggleMute,
   onBack,
+  backIcon = 'home',
+  onHint,
 }: GameHeaderProps) {
   return (
     <View style={styles.row}>
@@ -26,10 +30,16 @@ export function GameHeader({
             onPress={onBack}
             hitSlop={10}
             accessibilityRole="button"
-            accessibilityLabel="Exit game"
+            accessibilityLabel={
+              backIcon === 'home' ? 'Return to home map' : 'Go back'
+            }
             style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
           >
-            <ArrowLeft size={19} color={colors.brand.ink} strokeWidth={2.3} />
+            {backIcon === 'home' ? (
+              <Home size={18} color={colors.brand.ink} strokeWidth={2.2} />
+            ) : (
+              <ArrowLeft size={19} color={colors.brand.ink} strokeWidth={2.3} />
+            )}
           </Pressable>
         ) : (
           <View style={styles.placeholder} />
@@ -43,6 +53,18 @@ export function GameHeader({
       </View>
 
       <View style={[styles.sideSlot, styles.sideSlotRight]}>
+        {onHint ? (
+          <Pressable
+            onPress={onHint}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="How to play hint"
+            style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
+          >
+            <HelpCircle size={18} color={colors.brand.cobalt} strokeWidth={2.2} />
+          </Pressable>
+        ) : null}
+
         <Pressable
           onPress={onToggleMute}
           hitSlop={10}
@@ -69,11 +91,14 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   sideSlot: {
-    width: 40,
-    alignItems: 'flex-start',
+    minWidth: 84,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: spacing.xs,
   },
   sideSlotRight: {
-    alignItems: 'flex-end',
+    justifyContent: 'flex-end',
   },
   placeholder: {
     width: 38,

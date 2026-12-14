@@ -793,6 +793,92 @@ async def record_stage_completion(
     )
 
 
+async def record_stage_skip(
+    db: AsyncSession,
+    user: User,
+    stage_number: int,
+    idempotency_key: str | None = None,
+    tz_name: str | None = None,
+) -> StageCompletionOutcome:
+    """
+    Records a skipped stage (0 XP, 0 stars, 0 cognitive points) so the next stage
+    unlocks immediately while leaving the skipped stage replayable anytime.
+    """
+    await seed_reference_tables(db)
+    ex_meta = EXERCISE_BY_STAGE.get(stage_number)
+    if ex_meta is None:
+        raise ValueError(f"Unknown stage_number {stage_number}")
+
+    if tz_name and tz_name != user.timezone_name:
+        user.timezone_name = tz_name[:64]
+
+    already_recorded = False
+    if idempotency_key:
+        dup_res = await db.execute(
+            select(StageAttempt.id).where(
+                StageAttempt.user_id == user.id,
+                StageAttempt.idempotency_key == idempotency_key,
+            )
+        )
+        already_recorded = dup_res.scalar_one_or_none() is not None
+
+    if not already_recorded:
+        existing_stage_res = await db.execute(
+            select(StageAttempt.id)
+            .where(
+                StageAttempt.user_id == user.id,
+                StageAttempt.stage_number == stage_number,
+            )
+            .limit(1)
+        )
+        if existing_stage_res.scalar_one_or_none() is None:
+            db.add(
+                StageAttempt(
+                    user_id=user.id,
+                    stage_number=stage_number,
+                    exercise_id=ex_meta.exercise_id,
+                    score=0,
+                    earned_stars=0,
+                    max_stars=ex_meta.max_stars,
+                    difficulty=ex_meta.difficulty,
+                    metadata_version=ex_meta.metadata_version,
+                    scoring_version=ex_meta.scoring_version,
+                    points_earned=0,
+                    cognitive_points_awarded=0.0,
+                    idempotency_key=idempotency_key,
+                    completion_status="skipped",
+                    completed_at=datetime.now(timezone.utc),
+                )
+            )
+            await db.commit()
+
+    best_res = await db.execute(
+        select(UserExerciseBest).where(UserExerciseBest.user_id == user.id)
+    )
+    best_rows = list(best_res.scalars().all())
+    completed_nums = {r.stage_number for r in best_rows if r.best_stars > 0}
+    gain_pct = len(completed_nums) * 8
+
+    return StageCompletionOutcome(
+        stage_number=stage_number,
+        score=0,
+        earned_stars=0,
+        max_stars=ex_meta.max_stars,
+        points_earned=0,
+        cognitive_points_earned=0,
+        skill_contributions=[],
+        is_replay_without_gain=True,
+        newly_unlocked_achievements=[],
+        total_clarity_points=user.clarity_points,
+        streak_days=user.streak_days,
+        clarity_score=min(99, 42 + gain_pct),
+        mental_power_gain_pct=gain_pct,
+        should_show_paywall=(
+            not user.is_lifetime_pro and {1, 2, 3}.issubset(completed_nums)
+        ),
+    )
+
+
 async def backfill_existing_users(db: AsyncSession) -> dict[str, int]:
     """
     Safely & idempotently reconstructs Cognitive Progression 2.0 state for all

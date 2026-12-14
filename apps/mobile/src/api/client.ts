@@ -266,6 +266,7 @@ export interface GuestSyncPayload {
   puzzle_version: number;
   moves: readonly CircuitMovePayload[];
   elapsed_ms: number;
+  skipped?: boolean;
 }
 
 export interface GuestSyncResponse {
@@ -397,7 +398,8 @@ export function completeStageApi(
   stageNumber: number,
   score: number,
   idempotencyKey?: string,
-  circuit?: CircuitSubmissionPayload
+  circuit?: CircuitSubmissionPayload,
+  skipped?: boolean
 ): Promise<CompleteStageResponse> {
   return apiFetch<CompleteStageResponse>(
     `/progress/stages/${stageNumber}/complete`,
@@ -408,6 +410,7 @@ export function completeStageApi(
         idempotency_key: idempotencyKey ?? null,
         tz: getDeviceTimezone(),
         ...(circuit ? { circuit } : {}),
+        ...(skipped ? { skipped: true } : {}),
       }),
     },
     token

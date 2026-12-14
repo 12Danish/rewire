@@ -223,9 +223,11 @@ export function StagePreviewSheet({
               <View style={styles.starsBox}>
                 <StageStars stars={stars} />
                 <AppText variant="caption" tone="secondary">
-                  {stars === 3
-                    ? 'Mastered! Feel free to replay anytime.'
-                    : 'Completed! Replay to sharpen your best score.'}
+                  {stars === 0
+                    ? 'Skipped for now. Replay anytime to earn up to 3 stars.'
+                    : stars === 3
+                      ? 'Mastered! Feel free to replay anytime.'
+                      : 'Completed! Replay to sharpen your best score.'}
                 </AppText>
               </View>
             ) : null}
@@ -235,15 +237,23 @@ export function StagePreviewSheet({
               isCompleted ? (
                 <View style={styles.ctaGroup}>
                   <AppText variant="supporting" tone="secondary">
-                    You earned {stars}/3 stars on circuit. Replay anytime to aim
-                    for 3 stars, or save your progress to continue.
+                    {stars === 0
+                      ? 'You skipped Stage 1 for now. Replay circuit. anytime, or sign up to continue to Stage 2.'
+                      : `You earned ${stars}/3 stars on circuit. Replay anytime to aim for 3 stars, or save your progress to continue.`}
                   </AppText>
                   <Button
                     label="Replay Stage 1"
                     variant="secondary"
                     onPress={onReplayGuestStage1 ?? (() => onStartExercise(1))}
                   />
-                  <Button label="Save progress & continue →" onPress={onGuestAuth} />
+                  <Button
+                    label={
+                      stars === 0
+                        ? 'Sign up & continue →'
+                        : 'Save progress & continue →'
+                    }
+                    onPress={onGuestAuth}
+                  />
                 </View>
               ) : (
                 <View style={styles.ctaGroup}>

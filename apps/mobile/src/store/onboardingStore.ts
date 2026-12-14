@@ -154,13 +154,17 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
 
     inFlightGuestSync = (async () => {
       try {
+        const isSkipped = Boolean(parsed.skipped);
         const res = await syncGuestCircuitApi(token, {
           attempt_id: parsed.attemptId,
           game_type: 'circuit',
           puzzle_id: parsed.puzzleId,
           puzzle_version: parsed.puzzleVersion ?? 1,
-          moves: parsed.moves,
-          elapsed_ms: Math.max(500, Math.min(3600000, parsed.elapsedMs)),
+          moves: isSkipped ? [] : parsed.moves,
+          elapsed_ms: isSkipped
+            ? 0
+            : Math.max(500, Math.min(3600000, parsed.elapsedMs)),
+          skipped: isSkipped,
         });
         await get().markGuestResultSynced();
         return res;

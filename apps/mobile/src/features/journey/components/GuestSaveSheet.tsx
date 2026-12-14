@@ -26,6 +26,7 @@ interface GuestSaveSheetProps {
   visible: boolean;
   xpEarned: number;
   accuracyPct: number;
+  skipped?: boolean;
   onContinue: () => void;
   onDismiss: () => void;
 }
@@ -34,6 +35,7 @@ export function GuestSaveSheet({
   visible,
   xpEarned,
   accuracyPct,
+  skipped = false,
   onContinue,
   onDismiss,
 }: GuestSaveSheetProps) {
@@ -125,7 +127,9 @@ export function GuestSaveSheet({
               <View style={styles.xpPill}>
                 <Sparkles size={13} color={colors.brand.cobalt} strokeWidth={2.4} />
                 <AppText variant="label" tone="cobalt">
-                  STAGE 1 COMPLETE · +{xpEarned} XP
+                  {skipped
+                    ? 'STAGE 2 UNLOCKED'
+                    : `STAGE 1 COMPLETE · +${xpEarned} XP`}
                 </AppText>
               </View>
               <Pressable
@@ -140,23 +144,38 @@ export function GuestSaveSheet({
             </View>
 
             <View style={styles.heroRow}>
-              <AnimatedNoodle size={64} pose="celebrate" includeCelebrate />
+              <AnimatedNoodle
+                size={64}
+                pose={skipped ? 'idle' : 'celebrate'}
+                includeCelebrate={!skipped}
+              />
               <View style={styles.heroTextCol}>
-                <StageStars stars={earnedStars} animateReveal />
+                {!skipped ? (
+                  <StageStars stars={earnedStars} animateReveal />
+                ) : null}
                 <AppText variant="sectionHeading">
-                  Save your progress & keep thinking
+                  {skipped
+                    ? 'Sign up to continue your path'
+                    : 'Save your progress & keep thinking'}
                 </AppText>
               </View>
             </View>
 
             <AppText variant="body" tone="secondary">
-              Verify your email once to bank your {xpEarned} XP (
-              {formatStarLabel(earnedStars)} on circuit.), set your baseline, and
-              unlock Stage 2.
+              {skipped
+                ? 'Verify your email once to continue onto Stage 2, save your progress, and replay circuit. anytime.'
+                : `Verify your email once to bank your ${xpEarned} XP (${formatStarLabel(earnedStars)} on circuit.), set your baseline, and unlock Stage 2.`}
             </AppText>
 
             <View style={styles.ctaStack}>
-              <Button label="Save progress & continue →" onPress={onContinue} />
+              <Button
+                label={
+                  skipped
+                    ? 'Sign up & continue →'
+                    : 'Save progress & continue →'
+                }
+                onPress={onContinue}
+              />
               <View style={styles.secondaryRow}>
                 <Pressable
                   onPress={onContinue}

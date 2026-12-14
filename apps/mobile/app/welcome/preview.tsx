@@ -56,11 +56,16 @@ export default function GuestJourneyPreviewScreen() {
     return null;
   }, [guestResultJson, dev_preview]);
 
-  const stage1Stars = result ? result.earnedStars || getStars(result.normalizedScore) : 0;
+  const stage1Skipped = Boolean(result?.skipped);
+  const stage1Stars =
+    result && !stage1Skipped
+      ? result.earnedStars || getStars(result.normalizedScore)
+      : 0;
   const stage1Passed = stage1Stars > 0;
+  const stage1UnlockedNext = stage1Passed || stage1Skipped;
 
   useEffect(() => {
-    if (!result || !stage1Passed || promptShownRef.current || selectedStage) return;
+    if (!result || !stage1UnlockedNext || promptShownRef.current || selectedStage) return;
 
     const timer = setTimeout(() => {
       if (promptShownRef.current) return;
@@ -71,7 +76,7 @@ export default function GuestJourneyPreviewScreen() {
     }, 1500);
 
     return () => clearTimeout(timer);
-  }, [result, stage1Passed, selectedStage]);
+  }, [result, stage1UnlockedNext, selectedStage]);
 
   const previewStages: StageNode[] = useMemo(() => {
     if (!result) return [];
@@ -84,8 +89,8 @@ export default function GuestJourneyPreviewScreen() {
         duration_label: '1 min',
         xp_reward: 120,
         requires_pro: false,
-        status: stage1Passed ? 'completed' : 'current',
-        best_score: stage1Passed ? result.normalizedScore : null,
+        status: stage1UnlockedNext ? 'completed' : 'current',
+        best_score: stage1Passed ? result.normalizedScore : stage1Skipped ? 0 : null,
         best_stars: stage1Stars,
         max_stars: 3,
       },
@@ -97,7 +102,7 @@ export default function GuestJourneyPreviewScreen() {
         duration_label: '3 min',
         xp_reward: 180,
         requires_pro: false,
-        status: stage1Passed ? 'current' : 'locked',
+        status: stage1UnlockedNext ? 'current' : 'locked',
         best_score: null,
       },
       {
@@ -134,7 +139,7 @@ export default function GuestJourneyPreviewScreen() {
         best_score: null,
       },
     ];
-  }, [result, stage1Passed]);
+  }, [result, stage1Passed, stage1Skipped, stage1UnlockedNext, stage1Stars]);
 
   if (!result) {
     return <Redirect href="/welcome/circuit" />;
@@ -193,7 +198,9 @@ export default function GuestJourneyPreviewScreen() {
             subCopy={
               stage1Passed
                 ? 'Save your progress to unlock Stage 2 and keep your XP.'
-                : 'Earn at least 1 star on Stage 1 to unlock Stage 2.'
+                : stage1Skipped
+                  ? 'Sign up to continue onto Stage 2 or replay circuit. anytime.'
+                  : 'Earn at least 1 star on Stage 1 to unlock Stage 2.'
             }
           />
 
@@ -215,6 +222,24 @@ export default function GuestJourneyPreviewScreen() {
                 </AppText>
                 <View style={styles.ctaStack}>
                   <Button label="Save progress & continue →" onPress={goToAuth} />
+                  <Button
+                    label="I already have an account"
+                    variant="ghost"
+                    onPress={goToAuth}
+                  />
+                </View>
+              </Surface>
+            ) : stage1Skipped ? (
+              <Surface tone="surface" style={styles.saveCard}>
+                <AppText variant="cardHeading">
+                  Sign up to continue your path
+                </AppText>
+                <AppText variant="supporting" tone="secondary">
+                  Verify your email once to continue onto Stage 2, save your
+                  progress, and replay circuit. anytime.
+                </AppText>
+                <View style={styles.ctaStack}>
+                  <Button label="Sign up & continue →" onPress={goToAuth} />
                   <Button
                     label="I already have an account"
                     variant="ghost"
@@ -256,9 +281,10 @@ export default function GuestJourneyPreviewScreen() {
       />
 
       <GuestSaveSheet
-        visible={showSavePrompt && stage1Passed}
+        visible={showSavePrompt && stage1UnlockedNext}
         xpEarned={result.provisionalXp}
         accuracyPct={result.normalizedScore}
+        skipped={stage1Skipped}
         onContinue={goToAuth}
         onDismiss={() => setShowSavePrompt(false)}
       />

@@ -53,6 +53,7 @@ from app.services.progression import (
     ensure_previous_week_snapshot,
     maybe_create_or_update_baseline,
     record_stage_completion,
+    record_stage_skip,
     seed_reference_tables,
     upsert_current_snapshot,
 )
@@ -72,7 +73,7 @@ GAIN_PER_STAGE_PCT = 8
 
 async def _load_progress_context(
     db: AsyncSession, user: User, tz_name: str | None = None
-) -> tuple[int, dict[int, int], int, list[StageAttempt], int, int]:
+) -> tuple[int, dict[int, int], set[int], int, list[StageAttempt], int, int]:
     profile_res = await db.execute(
         select(DiagnosticProfile).where(DiagnosticProfile.user_id == user.id)
     )
@@ -85,11 +86,14 @@ async def _load_progress_context(
     attempts = list(attempts_res.scalars().all())
 
     best_by_stage: dict[int, int] = {}
+    skipped_stages: set[int] = set()
     week_ago = datetime.now(timezone.utc) - timedelta(days=7)
     weekly_free_used = 0
     passing_attempts: list[StageAttempt] = []
 
     for attempt in attempts:
+        if attempt.completion_status == "skipped":
+            skipped_stages.add(attempt.stage_number)
         if attempt.score > 0:
             passing_attempts.append(attempt)
             prev = best_by_stage.get(attempt.stage_number, -1)
@@ -110,6 +114,7 @@ async def _load_progress_context(
     return (
         baseline,
         best_by_stage,
+        skipped_stages,
         weekly_free_used,
         passing_attempts,
         streak_summary.current_streak,
@@ -129,6 +134,7 @@ async def get_timeline(
     (
         baseline,
         best_by_stage,
+        skipped_stages,
         weekly_free_used,
         _,
         canonical_streak,
@@ -142,7 +148,8 @@ async def get_timeline(
         await db.commit()
 
     completed_numbers = {num for num, sc in best_by_stage.items() if sc > 0}
-    highest_completed = max(completed_numbers, default=0)
+    progressed_numbers = completed_numbers | skipped_stages
+    highest_progressed = max(progressed_numbers, default=0)
 
     stages: list[StageNode] = []
     total_stars = 0
@@ -159,11 +166,15 @@ async def get_timeline(
             best_sc = best_by_stage.get(num)
             stars = score_to_stars(best_sc or 0, stage_max_stars)
             total_stars += stars
+        elif num in skipped_stages:
+            node_status = "completed"
+            best_sc = 0
+            stars = 0
         elif requires_pro and not current_user.is_lifetime_pro:
             node_status = "pro_locked"
             best_sc = None
             stars = 0
-        elif num == highest_completed + 1:
+        elif num == highest_progressed + 1:
             node_status = "current"
             best_sc = None
             stars = 0
@@ -237,43 +248,52 @@ async def complete_stage(
             detail="Unlock Lifetime Pro to access Stages 4 and beyond.",
         )
 
-    effective_score = payload.score
-    if payload.circuit is not None:
-        if stage_number != 1:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Circuit submission is only valid for Stage 1.",
-            )
-        try:
-            validated = validate_and_score_circuit(
-                puzzle_id=payload.circuit.puzzle_id,
-                puzzle_version=payload.circuit.puzzle_version,
-                moves=[(m.row, m.col) for m in payload.circuit.moves],
-                elapsed_ms=payload.circuit.elapsed_ms,
-            )
-        except CircuitValidationError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail={"code": exc.code, "message": exc.message},
-            ) from exc
-        effective_score = validated.normalized_score
-
-    try:
-        outcome = await record_stage_completion(
+    if payload.skipped:
+        outcome = await record_stage_skip(
             db=db,
             user=current_user,
             stage_number=stage_number,
-            score=effective_score,
             idempotency_key=payload.idempotency_key,
             tz_name=payload.tz,
         )
-    except ValueError as exc:
-        if str(exc) == "idempotency_conflict":
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Idempotency key was already used for a different attempt.",
-            ) from exc
-        raise
+    else:
+        effective_score = payload.score
+        if payload.circuit is not None:
+            if stage_number != 1:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail="Circuit submission is only valid for Stage 1.",
+                )
+            try:
+                validated = validate_and_score_circuit(
+                    puzzle_id=payload.circuit.puzzle_id,
+                    puzzle_version=payload.circuit.puzzle_version,
+                    moves=[(m.row, m.col) for m in payload.circuit.moves],
+                    elapsed_ms=payload.circuit.elapsed_ms,
+                )
+            except CircuitValidationError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail={"code": exc.code, "message": exc.message},
+                ) from exc
+            effective_score = validated.normalized_score
+
+        try:
+            outcome = await record_stage_completion(
+                db=db,
+                user=current_user,
+                stage_number=stage_number,
+                score=effective_score,
+                idempotency_key=payload.idempotency_key,
+                tz_name=payload.tz,
+            )
+        except ValueError as exc:
+            if str(exc) == "idempotency_conflict":
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Idempotency key was already used for a different attempt.",
+                ) from exc
+            raise
 
     return CompleteStageResponse(
         stage_number=outcome.stage_number,
@@ -314,19 +334,6 @@ async def sync_guest_circuit(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> GuestSyncResponse:
-    try:
-        validated = validate_and_score_circuit(
-            puzzle_id=payload.puzzle_id,
-            puzzle_version=payload.puzzle_version,
-            moves=[(m.row, m.col) for m in payload.moves],
-            elapsed_ms=payload.elapsed_ms,
-        )
-    except CircuitValidationError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"code": exc.code, "message": exc.message},
-        ) from exc
-
     existing_res = await db.execute(
         select(StageAttempt.id)
         .where(
@@ -346,6 +353,37 @@ async def sync_guest_circuit(
             total_clarity_points=current_user.clarity_points,
             streak_days=current_user.streak_days,
         )
+
+    if payload.skipped:
+        outcome = await record_stage_skip(
+            db=db,
+            user=current_user,
+            stage_number=1,
+            idempotency_key=f"guest-{payload.attempt_id}",
+        )
+        return GuestSyncResponse(
+            synced=True,
+            applied=True,
+            reason="skipped",
+            stage_number=1,
+            score=0,
+            points_awarded=0,
+            total_clarity_points=outcome.total_clarity_points,
+            streak_days=outcome.streak_days,
+        )
+
+    try:
+        validated = validate_and_score_circuit(
+            puzzle_id=payload.puzzle_id,
+            puzzle_version=payload.puzzle_version,
+            moves=[(m.row, m.col) for m in payload.moves],
+            elapsed_ms=payload.elapsed_ms,
+        )
+    except CircuitValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": exc.code, "message": exc.message},
+        ) from exc
 
     outcome = await record_stage_completion(
         db=db,

@@ -19,9 +19,10 @@ export interface GuestCircuitResult {
   moves: readonly CircuitMove[];
   moveCount: number;
   elapsedMs: number;
-  earnedStars: 1 | 2 | 3;
+  earnedStars: 0 | 1 | 2 | 3;
   normalizedScore: number;
   provisionalXp: number;
+  skipped?: boolean;
   completedAt: string;
 }
 
@@ -49,6 +50,25 @@ export function serializeGuestCircuitResult(
     earnedStars: result.outcome.earnedStars,
     normalizedScore: result.outcome.normalizedScore,
     provisionalXp: estimateStage1ProvisionalXp(result.outcome.normalizedScore),
+    completedAt: new Date().toISOString(),
+  };
+  return JSON.stringify(payload);
+}
+
+export function serializeGuestCircuitSkipped(attemptId: string): string {
+  const payload: GuestCircuitResult = {
+    schemaVersion: 2,
+    attemptId,
+    gameType: 'circuit',
+    puzzleId: 'circuit_001',
+    puzzleVersion: 1,
+    moves: [],
+    moveCount: 0,
+    elapsedMs: 0,
+    earnedStars: 0,
+    normalizedScore: 0,
+    provisionalXp: 0,
+    skipped: true,
     completedAt: new Date().toISOString(),
   };
   return JSON.stringify(payload);
