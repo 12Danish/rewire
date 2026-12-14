@@ -1,0 +1,372 @@
+import React, { useEffect, useMemo, useRef } from 'react';
+import {
+  Modal,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Clock, Crown, Lock, Sparkles, X } from 'lucide-react-native';
+
+import { StageNode } from '@/api/client';
+import { AppText, Button } from '@/components';
+import { colors, layout, radius, spacing } from '@/theme';
+import { getStageMeta, getStars } from '../stageMeta';
+import { StageIcon } from './StageIcon';
+import { StageStars } from './StageStars';
+
+interface StagePreviewSheetProps {
+  stage: StageNode | null;
+  isGuest?: boolean;
+  onClose: () => void;
+  onStartExercise: (stageNumber: number) => void;
+  onUnlockPro: () => void;
+  onGuestAuth: () => void;
+}
+
+export function StagePreviewSheet({
+  stage,
+  isGuest = false,
+  onClose,
+  onStartExercise,
+  onUnlockPro,
+  onGuestAuth,
+}: StagePreviewSheetProps) {
+  const reducedMotion = Boolean(useReducedMotion());
+  const backdropOpacity = useSharedValue(0);
+  const sheetTranslateY = useSharedValue(340);
+  const dragOffsetY = useSharedValue(0);
+
+  useEffect(() => {
+    if (!stage) return;
+
+    dragOffsetY.value = 0;
+    if (reducedMotion) {
+      backdropOpacity.value = 1;
+      sheetTranslateY.value = 0;
+    } else {
+      backdropOpacity.value = 0;
+      sheetTranslateY.value = 320;
+      backdropOpacity.value = withTiming(1, { duration: 200 });
+      sheetTranslateY.value = withSpring(0, {
+        damping: 20,
+        stiffness: 230,
+        mass: 0.85,
+      });
+    }
+  }, [stage, reducedMotion, backdropOpacity, sheetTranslateY, dragOffsetY]);
+
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gesture) =>
+          gesture.dy > 8 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+        onPanResponderMove: (_, gesture) => {
+          if (gesture.dy > 0) {
+            dragOffsetY.value = gesture.dy;
+          }
+        },
+        onPanResponderRelease: (_, gesture) => {
+          if (gesture.dy > 85 || gesture.vy > 0.85) {
+            onCloseRef.current();
+          } else {
+            dragOffsetY.value = withSpring(0, { damping: 18, stiffness: 260 });
+          }
+        },
+      }),
+    [dragOffsetY]
+  );
+
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: backdropOpacity.value,
+  }));
+
+  const sheetStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: sheetTranslateY.value + dragOffsetY.value }],
+  }));
+
+  if (!stage) return null;
+
+  const meta = getStageMeta(stage.stage_number, stage.pillar, stage.title);
+  const isCompleted = stage.status === 'completed';
+  const isCurrent = stage.status === 'current';
+  const isProLocked = stage.status === 'pro_locked';
+  const isLocked = stage.status === 'locked';
+  const stars = isCompleted ? getStars(stage.best_score) : 0;
+
+  let badgeBg: string = colors.brand.cobalt;
+  let iconTint: string = colors.text.inverse;
+  if (isCurrent) {
+    badgeBg = colors.brand.mustard;
+    iconTint = colors.brand.ink;
+  } else if (isLocked || isProLocked) {
+    badgeBg = colors.brand.stone;
+    iconTint = isProLocked ? colors.brand.cobalt : colors.text.muted;
+  }
+
+  return (
+    <Modal
+      visible={Boolean(stage)}
+      transparent
+      animationType="none"
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
+      <View style={styles.modalRoot}>
+        <Animated.View style={[styles.backdrop, backdropStyle]}>
+          <Pressable
+            style={styles.backdropPress}
+            onPress={onClose}
+            accessibilityLabel="Dismiss stage details"
+          />
+        </Animated.View>
+
+        <Animated.View
+          style={[styles.sheetWrap, sheetStyle]}
+          {...panResponder.panHandlers}
+        >
+          <SafeAreaView edges={['bottom']} style={styles.sheetSafe}>
+            <View style={styles.dragHandle} />
+
+            {/* Header Row */}
+            <View style={styles.topRow}>
+              <View style={styles.eyebrowWrap}>
+                <AppText variant="label" tone="cobalt">
+                  STAGE 0{stage.stage_number} · {meta.pillarLabel.toUpperCase()}
+                </AppText>
+              </View>
+              <Pressable
+                onPress={onClose}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Close preview"
+                style={styles.closeBtn}
+              >
+                <X size={18} color={colors.text.secondary} strokeWidth={2.2} />
+              </Pressable>
+            </View>
+
+            {/* Exercise Hero Row */}
+            <View style={styles.heroRow}>
+              <View style={[styles.iconBadge, { backgroundColor: badgeBg }]}>
+                {isProLocked ? (
+                  <Crown size={26} color={iconTint} strokeWidth={2.3} />
+                ) : isLocked ? (
+                  <Lock size={24} color={iconTint} strokeWidth={2.3} />
+                ) : (
+                  <StageIcon
+                    stageNumber={stage.stage_number}
+                    color={iconTint}
+                    size={28}
+                    isMilestone={stage.stage_number === 5}
+                  />
+                )}
+              </View>
+
+              <View style={styles.titleCol}>
+                <AppText variant="sectionHeading">{meta.shortTitle}</AppText>
+                {stage.title !== meta.shortTitle ? (
+                  <AppText variant="caption" tone="secondary">
+                    {stage.title}
+                  </AppText>
+                ) : null}
+              </View>
+            </View>
+
+            <AppText variant="body" tone="secondary">
+              {stage.subtitle}
+            </AppText>
+
+            {/* Metadata Chips + Earned Stars */}
+            <View style={styles.metaRow}>
+              <View style={styles.chip}>
+                <Clock size={14} color={colors.text.secondary} strokeWidth={2.2} />
+                <AppText variant="caption" tone="primary">
+                  {stage.duration_label}
+                </AppText>
+              </View>
+              <View style={styles.chip}>
+                <Sparkles size={14} color={colors.brand.cobalt} strokeWidth={2.2} />
+                <AppText variant="caption" tone="cobalt">
+                  +{stage.xp_reward} XP
+                </AppText>
+              </View>
+              {isCompleted && stage.best_score !== null ? (
+                <View style={[styles.chip, styles.scoreChip]}>
+                  <AppText variant="caption" tone="primary">
+                    Best {stage.best_score}%
+                  </AppText>
+                </View>
+              ) : null}
+            </View>
+
+            {isCompleted ? (
+              <View style={styles.starsBox}>
+                <StageStars stars={stars} />
+                <AppText variant="caption" tone="secondary">
+                  {stars === 3
+                    ? 'Mastered! Feel free to replay anytime.'
+                    : 'Completed — replay to sharpen your best score.'}
+                </AppText>
+              </View>
+            ) : null}
+
+            {/* Contextual Restrictions / CTA */}
+            {isGuest ? (
+              <View style={styles.ctaGroup}>
+                <AppText variant="supporting" tone="secondary">
+                  {isCompleted
+                    ? 'Save your Stage 1 result with your email to unlock Stage 2 and keep your XP.'
+                    : 'Create your free account or sign in to save Stage 1 and continue along the path.'}
+                </AppText>
+                <Button label="Save progress & continue →" onPress={onGuestAuth} />
+              </View>
+            ) : isCurrent ? (
+              <Button
+                label="Start challenge →"
+                onPress={() => onStartExercise(stage.stage_number)}
+              />
+            ) : isCompleted ? (
+              <Button
+                label="Replay challenge →"
+                variant="secondary"
+                onPress={() => onStartExercise(stage.stage_number)}
+              />
+            ) : isProLocked ? (
+              <View style={styles.ctaGroup}>
+                <AppText variant="supporting" tone="secondary">
+                  Stages 4 and 5 require Lifetime Pro. One-time $29 unlock — zero
+                  subscriptions.
+                </AppText>
+                <Button label="Unlock Lifetime Pro — $29" onPress={onUnlockPro} />
+              </View>
+            ) : (
+              <View style={styles.ctaGroup}>
+                <AppText variant="supporting" tone="secondary">
+                  Complete Stage {Math.max(1, stage.stage_number - 1)} first to unlock
+                  this stage.
+                </AppText>
+                <Button label="Got it" variant="secondary" onPress={onClose} />
+              </View>
+            )}
+          </SafeAreaView>
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  modalRoot: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  backdrop: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(23, 23, 23, 0.36)',
+  },
+  backdropPress: {
+    flex: 1,
+  },
+  sheetWrap: {
+    backgroundColor: colors.background.surface,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderTopWidth: 1,
+    borderColor: colors.map.headerBorder,
+    paddingHorizontal: layout.screenPaddingX,
+    paddingTop: spacing.sm,
+  },
+  sheetSafe: {
+    paddingBottom: spacing.xl,
+    gap: spacing.base,
+  },
+  dragHandle: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    borderRadius: radius.full,
+    backgroundColor: colors.border.default,
+    marginBottom: spacing.xs,
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  eyebrowWrap: {
+    flex: 1,
+  },
+  closeBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.full,
+    backgroundColor: colors.background.primary,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  iconBadge: {
+    width: 56,
+    height: 56,
+    borderRadius: radius.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  titleCol: {
+    flex: 1,
+    gap: 2,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.background.primary,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+  },
+  scoreChip: {
+    backgroundColor: '#FBF2DB',
+    borderColor: colors.brand.mustard,
+  },
+  starsBox: {
+    backgroundColor: colors.background.primary,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    alignItems: 'center',
+    gap: 4,
+  },
+  ctaGroup: {
+    gap: spacing.md,
+  },
+});
