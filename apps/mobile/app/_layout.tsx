@@ -12,6 +12,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { useAuthStore } from '@/store/authStore';
+import { useOnboardingStore } from '@/store/onboardingStore';
 import { colors } from '@/theme';
 
 export default function RootLayout() {
@@ -22,14 +23,17 @@ export default function RootLayout() {
     Inter_700Bold,
   });
 
-  const hydrated = useAuthStore((s) => s.hydrated);
-  const hydrate = useAuthStore((s) => s.hydrate);
+  const authHydrated = useAuthStore((s) => s.hydrated);
+  const hydrateAuth = useAuthStore((s) => s.hydrate);
+
+  const onboardingHydrated = useOnboardingStore((s) => s.hydrated);
+  const hydrateOnboarding = useOnboardingStore((s) => s.hydrate);
 
   useEffect(() => {
-    void hydrate();
-  }, [hydrate]);
+    void Promise.all([hydrateAuth(), hydrateOnboarding()]);
+  }, [hydrateAuth, hydrateOnboarding]);
 
-  if (!fontsLoaded || !hydrated) {
+  if (!fontsLoaded || !authHydrated || !onboardingHydrated) {
     return (
       <View style={styles.loader}>
         <ActivityIndicator size="large" color={colors.brand.cobalt} />

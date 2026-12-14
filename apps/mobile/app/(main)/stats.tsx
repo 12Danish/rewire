@@ -9,6 +9,7 @@ import { DailyXpPoint } from '@/api/client';
 import { AppText, Button, ProgressBar, Surface, Wordmark } from '@/components';
 import { NoodleBadge } from '@/illustrations';
 import { useAuthStore } from '@/store/authStore';
+import { useOnboardingStore } from '@/store/onboardingStore';
 import { useProgressStore } from '@/store/progressStore';
 import { colors, layout, radius, spacing } from '@/theme';
 
@@ -137,6 +138,7 @@ export default function StatsScreen() {
   const stats = useProgressStore((s) => s.stats);
   const loadStats = useProgressStore((s) => s.loadStats);
   const resetProgress = useProgressStore((s) => s.resetProgress);
+  const resetForDev = useOnboardingStore((s) => s.resetForDev);
 
   useEffect(() => {
     if (user) {
@@ -157,6 +159,13 @@ export default function StatsScreen() {
   }
 
   const handleLogout = async () => {
+    resetProgress();
+    await logout();
+    router.replace('/');
+  };
+
+  const handleDevReplayAwakening = async () => {
+    await resetForDev();
     resetProgress();
     await logout();
     router.replace('/');
@@ -350,6 +359,24 @@ export default function StatsScreen() {
             </View>
           ))}
         </Surface>
+
+        {/* Developer-Only First-Launch Reset (Hidden in Production Builds) */}
+        {__DEV__ ? (
+          <Surface tone="stone" style={styles.pillarsCard}>
+            <AppText variant="label" tone="secondary">
+              DEVELOPER TOOLS
+            </AppText>
+            <AppText variant="supporting" tone="secondary">
+              Resets first-launch onboarding storage and signs out so you can
+              replay The Awakening cinematic from 0.0s.
+            </AppText>
+            <Button
+              label="Replay Awakening (Dev)"
+              variant="secondary"
+              onPress={() => void handleDevReplayAwakening()}
+            />
+          </Surface>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
