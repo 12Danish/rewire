@@ -110,7 +110,7 @@ export function NeuralScene({
             tone="secondary"
             style={styles.microcopy}
           >
-            No AI. Just you.
+            Train your thinking muscles independently.
           </AppText>
         </View>
       </Animated.View>

@@ -5,45 +5,45 @@ import { NoodlePose, PoseNormalization, SoundCueKey } from './types';
  * Calibrated against measured binary durations and leading silence of bundled MP3s.
  */
 export const TIMELINE_MS = {
-  // Scene A — The Silence (0.0s - 1.5s)
-  WORDMARK_HOLD_END: 800,
-  WORDMARK_END: 1500,
+  // Scene A — The Silence (0.0s - 1.6s)
+  WORDMARK_HOLD_END: 900,
+  WORDMARK_END: 1600,
 
-  // Scene B — The Wandering Mind (1.5s - 4.5s)
-  THOUGHT_START: 1500,
-  THOUGHT_SWIPE_START: 4000,
-  THOUGHT_END: 4500,
+  // Scene B — The Wandering Mind (1.6s - 5.9s, +1.3s comfortable reading hold)
+  THOUGHT_START: 1600,
+  THOUGHT_SWIPE_START: 5400,
+  THOUGHT_END: 5900,
 
-  // Scene C — Meet Noodle (4.5s - 8.0s)
-  NOODLE_ENTER: 4500,
-  NOODLE_DIALOGUE_1: 5000,
-  NOODLE_IDLE_GESTURE: 5200,
-  NOODLE_DIALOGUE_2: 5350,
-  NOODLE_CROUCH_START: 6800,
-  NOODLE_JUMP_LAUNCH: 6960,
-  NOODLE_FALL_START: 7400,
-  NOODLE_FALL_FADE: 7850,
-  NOODLE_EXIT_END: 8000,
+  // Scene C — Meet Noodle (5.9s - 10.0s, +1.6s comfortable reading hold)
+  NOODLE_ENTER: 5900,
+  NOODLE_DIALOGUE_1: 6400,
+  NOODLE_IDLE_GESTURE: 6600,
+  NOODLE_DIALOGUE_2: 6750,
+  NOODLE_CROUCH_START: 8800,
+  NOODLE_JUMP_LAUNCH: 8960,
+  NOODLE_FALL_START: 9400,
+  NOODLE_FALL_FADE: 9850,
+  NOODLE_EXIT_END: 10000,
 
-  // Scene D — Neural Ignition (8.0s - 11.0s+)
+  // Scene D — Neural Ignition (10.0s - 13.0s+)
   // Trigger natural_ignite.mp3 180ms early to compensate for its 192ms leading silence
-  NEURAL_AUDIO_START: 7820,
-  NEURAL_IGNITE_START: 8000,
-  NEURAL_WAVE_END: 9750,
-  CTA_ENTER: 9800,
-  SEQUENCE_COMPLETE: 11000,
+  NEURAL_AUDIO_START: 9820,
+  NEURAL_IGNITE_START: 10000,
+  NEURAL_WAVE_END: 11750,
+  CTA_ENTER: 11800,
+  SEQUENCE_COMPLETE: 13000,
 } as const;
 
 /**
  * Reduced-motion compressed timeline (calm cross-fades, prompt CTA).
  */
 export const REDUCED_TIMELINE_MS = {
-  WORDMARK_FADE_START: 700,
-  THOUGHT_START: 1050,
-  NOODLE_START: 3200,
-  NEURAL_START: 5400,
-  CTA_ENTER: 6000,
-  SEQUENCE_COMPLETE: 6800,
+  WORDMARK_FADE_START: 800,
+  THOUGHT_START: 1150,
+  NOODLE_START: 4500,
+  NEURAL_START: 7900,
+  CTA_ENTER: 8500,
+  SEQUENCE_COMPLETE: 9300,
 } as const;
 
 /**

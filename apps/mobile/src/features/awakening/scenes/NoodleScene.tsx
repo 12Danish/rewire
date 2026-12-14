@@ -79,15 +79,17 @@ export function NoodleScene({ elapsedMs, reducedMotion }: NoodleSceneProps) {
     }
 
     const t = elapsedMs.value;
+    const enterEnd = TIMELINE_MS.NOODLE_ENTER + 450;
+    const gestureAt = TIMELINE_MS.NOODLE_IDLE_GESTURE;
 
-    // 1. Entrance bounce + squash-and-stretch (4.50s - 4.95s)
+    // 1. Entrance bounce + squash-and-stretch (450ms)
     if (t < TIMELINE_MS.NOODLE_ENTER) {
       return {
         transform: [{ translateY: 95 }, { scaleX: 0.88 }, { scaleY: 1.14 }],
       };
     }
 
-    if (t < 4950) {
+    if (t < enterEnd) {
       const p = (t - TIMELINE_MS.NOODLE_ENTER) / 450;
       const translateY = interpolate(
         p,
@@ -112,19 +114,19 @@ export function NoodleScene({ elapsedMs, reducedMotion }: NoodleSceneProps) {
       };
     }
 
-    // 2. Idle breathing + expressive dialogue tilt (4.95s - 6.80s)
+    // 2. Idle breathing + expressive dialogue tilt
     if (t < TIMELINE_MS.NOODLE_CROUCH_START) {
-      const breathPhase = ((t - 4950) / 1400) * Math.PI * 2;
+      const breathPhase = ((t - enterEnd) / 1400) * Math.PI * 2;
       const breathY = Math.sin(breathPhase) * 4;
       const gestureRot = interpolate(
         t,
-        [5200, 5360, 5560, 5750],
+        [gestureAt, gestureAt + 160, gestureAt + 360, gestureAt + 550],
         [0, -5, 3.5, 0],
         Extrapolation.CLAMP
       );
       const gestureScaleY = interpolate(
         t,
-        [5200, 5350, 5550],
+        [gestureAt, gestureAt + 150, gestureAt + 350],
         [1, 1.03, 1],
         Extrapolation.CLAMP
       );
@@ -277,7 +279,7 @@ export function NoodleScene({ elapsedMs, reducedMotion }: NoodleSceneProps) {
         <View style={styles.dialogueBox}>
           <Animated.View style={dialogue1Style}>
             <AppText variant="heroHeading" style={styles.dialogueLine1}>
-              AI had its turn.
+              Let’s give AI a quick break
             </AppText>
           </Animated.View>
 
@@ -287,7 +289,7 @@ export function NoodleScene({ elapsedMs, reducedMotion }: NoodleSceneProps) {
               tone="cobalt"
               style={styles.dialogueLine2}
             >
-              Now it’s yours.
+              and flex those brain muscles.
             </AppText>
           </Animated.View>
         </View>
@@ -318,13 +320,13 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   dialogueLine1: {
-    fontSize: 30,
-    lineHeight: 36,
+    fontSize: 28,
+    lineHeight: 34,
     textAlign: 'center',
   },
   dialogueLine2: {
-    fontSize: 34,
-    lineHeight: 40,
+    fontSize: 30,
+    lineHeight: 36,
     textAlign: 'center',
   },
 });
