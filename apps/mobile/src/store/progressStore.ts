@@ -6,11 +6,13 @@ import {
   DiagnosticSubmitPayload,
   StatsResponse,
   TimelineResponse,
+  ackAchievementsApi,
   completeStageApi,
   fetchStatsApi,
   fetchTimelineApi,
   submitDiagnosticApi,
 } from '@/api/client';
+import { generateUuidV4 } from '@/features/games/signal/types';
 import { useAuthStore } from '@/store/authStore';
 
 export interface PendingStageCelebration {
@@ -26,6 +28,7 @@ interface ProgressState {
   lastCompletion: CompleteStageResponse | null;
   pendingCelebration: PendingStageCelebration | null;
   loading: boolean;
+  statsError: string | null;
   error: string | null;
 
   submitDiagnostic: (
@@ -37,6 +40,7 @@ interface ProgressState {
     stageNumber: number,
     score: number
   ) => Promise<CompleteStageResponse>;
+  ackAchievements: (achievementIds: string[]) => Promise<void>;
   consumeCelebration: () => void;
   resetProgress: () => void;
 }
@@ -48,6 +52,7 @@ export const useProgressStore = create<ProgressState>((set) => ({
   lastCompletion: null,
   pendingCelebration: null,
   loading: false,
+  statsError: null,
   error: null,
 
   submitDiagnostic: async (payload) => {
@@ -75,6 +80,10 @@ export const useProgressStore = create<ProgressState>((set) => ({
     set({ loading: true, error: null });
     try {
       const timeline = await fetchTimelineApi(token);
+      useAuthStore.getState().syncUserMetrics({
+        clarityPoints: timeline.clarity_points,
+        streakDays: timeline.streak_days,
+      });
       set({ timeline, loading: false });
     } catch (err) {
       const message =
@@ -87,11 +96,18 @@ export const useProgressStore = create<ProgressState>((set) => ({
     const token = useAuthStore.getState().token;
     if (!token) return;
 
+    set({ statsError: null });
     try {
       const stats = await fetchStatsApi(token);
-      set({ stats });
-    } catch {
-      // non-blocking
+      useAuthStore.getState().syncUserMetrics({
+        clarityPoints: stats.total_xp,
+        streakDays: stats.current_streak,
+      });
+      set({ stats, statsError: null });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to load cognitive stats';
+      set({ statsError: message });
     }
   },
 
@@ -99,20 +115,33 @@ export const useProgressStore = create<ProgressState>((set) => ({
     const token = useAuthStore.getState().token;
     if (!token) throw new Error('Not authenticated');
 
+    const idempotencyKey = generateUuidV4();
     set({ loading: true, error: null });
     try {
-      const result = await completeStageApi(token, stageNumber, score);
+      const result = await completeStageApi(
+        token,
+        stageNumber,
+        score,
+        idempotencyKey
+      );
+      useAuthStore.getState().syncUserMetrics({
+        clarityPoints: result.total_clarity_points,
+        streakDays: result.streak_days,
+      });
       const [timeline, stats] = await Promise.all([
         fetchTimelineApi(token),
         fetchStatsApi(token),
       ]);
       set({
         lastCompletion: result,
-        pendingCelebration: {
-          stageNumber: result.stage_number,
-          score: result.score,
-          pointsEarned: result.points_earned,
-        },
+        pendingCelebration:
+          result.earned_stars > 0
+            ? {
+                stageNumber: result.stage_number,
+                score: result.score,
+                pointsEarned: result.points_earned,
+              }
+            : null,
         timeline,
         stats,
         loading: false,
@@ -126,6 +155,16 @@ export const useProgressStore = create<ProgressState>((set) => ({
     }
   },
 
+  ackAchievements: async (achievementIds: string[]) => {
+    const token = useAuthStore.getState().token;
+    if (!token || achievementIds.length === 0) return;
+    try {
+      await ackAchievementsApi(token, achievementIds);
+    } catch {
+      // non-blocking acknowledgement
+    }
+  },
+
   consumeCelebration: () => set({ pendingCelebration: null }),
 
   resetProgress: () =>
@@ -135,6 +174,7 @@ export const useProgressStore = create<ProgressState>((set) => ({
       stats: null,
       lastCompletion: null,
       pendingCelebration: null,
+      statsError: null,
       error: null,
     }),
 }));

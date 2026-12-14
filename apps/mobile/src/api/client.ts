@@ -11,7 +11,13 @@ function resolveApiBaseUrl(): string {
     const hostUri = Constants.expoConfig?.hostUri;
     if (hostUri) {
       const host = hostUri.split(':')[0];
-      if (host && host !== 'localhost' && host !== '127.0.0.1' && !host.includes('ngrok') && !host.includes('exp.direct')) {
+      if (
+        host &&
+        host !== 'localhost' &&
+        host !== '127.0.0.1' &&
+        !host.includes('ngrok') &&
+        !host.includes('exp.direct')
+      ) {
         return `http://${host}:8000`;
       }
     }
@@ -21,6 +27,14 @@ function resolveApiBaseUrl(): string {
   }
 
   return 'http://localhost:8000';
+}
+
+export function getDeviceTimezone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
 }
 
 const API_BASE_URL = resolveApiBaseUrl();
@@ -34,11 +48,18 @@ export interface HealthResponse {
 export interface AuthUser {
   id: string;
   email: string;
+  display_name: string;
+  timezone_name: string;
   is_verified: boolean;
   is_lifetime_pro: boolean;
   clarity_points: number;
   streak_days: number;
   has_completed_diagnostic: boolean;
+}
+
+export interface UpdateProfilePayload {
+  display_name?: string;
+  timezone_name?: string;
 }
 
 export interface RequestCodeResponse {
@@ -73,6 +94,7 @@ export type StageStatus = 'completed' | 'current' | 'locked' | 'pro_locked';
 
 export interface StageNode {
   stage_number: number;
+  exercise_id?: string | null;
   title: string;
   subtitle: string;
   pillar: 'focus' | 'logic' | 'synthesis';
@@ -81,26 +103,51 @@ export interface StageNode {
   requires_pro: boolean;
   status: StageStatus;
   best_score: number | null;
+  best_stars?: number;
+  max_stars?: number;
+  difficulty?: string;
 }
 
 export interface TimelineResponse {
   clarity_points: number;
   streak_days: number;
+  longest_streak: number;
   is_lifetime_pro: boolean;
   baseline_score: number;
   clarity_score: number;
   mental_power_gain_pct: number;
   completed_stages_count: number;
+  total_stars: number;
+  max_stars: number;
   weekly_free_used: number;
   weekly_free_limit: number;
   should_show_paywall: boolean;
   stages: StageNode[];
 }
 
+export interface SkillContributionItem {
+  dimension: string;
+  name: string;
+  points: number;
+}
+
+export interface AchievementUnlockItem {
+  id: string;
+  name: string;
+  description: string;
+  icon_key: string;
+}
+
 export interface CompleteStageResponse {
   stage_number: number;
   score: number;
+  earned_stars: number;
+  max_stars: number;
   points_earned: number;
+  cognitive_points_earned: number;
+  skill_contributions: SkillContributionItem[];
+  is_replay_without_gain: boolean;
+  newly_unlocked_achievements: AchievementUnlockItem[];
   total_clarity_points: number;
   streak_days: number;
   clarity_score: number;
@@ -123,26 +170,81 @@ export interface DailyXpPoint {
   date: string;
   day_label: string;
   xp: number;
+  status: 'completed' | 'today' | 'missed' | 'future';
+  is_today: boolean;
+  is_future: boolean;
 }
 
-export interface PillarStat {
-  pillar: 'focus' | 'logic' | 'synthesis';
-  label: string;
-  score: number;
+export type CognitiveDimensionKey =
+  | 'logical_reasoning'
+  | 'problem_solving'
+  | 'focus_attention'
+  | 'working_memory'
+  | 'critical_thinking'
+  | 'creative_thinking';
+
+export interface CognitiveDimensionStat {
+  dimension: CognitiveDimensionKey;
+  name: string;
+  short_label: string;
+  description: string;
+  current_score: number | null;
+  previous_week_score: number | null;
+  baseline_score: number | null;
+  assessed: boolean;
+  exercise_count: number;
+  min_exercises: number;
+  exposure: number;
+  min_exposure: number;
+  training_points: number;
+}
+
+export interface CognitiveProfilePayload {
+  scoring_version: number;
+  assessed_count: number;
+  total_dimensions: number;
+  chapter1_completed: number;
+  chapter1_total: number;
+  has_weekly_comparison: boolean;
+  has_baseline: boolean;
+  insight: string | null;
+  tooltip: string;
+  dimensions: CognitiveDimensionStat[];
+}
+
+export interface AchievementItem {
+  id: string;
+  name: string;
+  description: string;
+  condition_type: string;
+  threshold: number;
+  icon_key: string;
+  display_order: number;
+  unlocked: boolean;
+  unlocked_at: string | null;
+  unlock_source: string | null;
+  celebrated: boolean;
+  progress_value: number;
 }
 
 export interface StatsResponse {
+  display_name: string;
   email: string;
   member_since: string;
   is_lifetime_pro: boolean;
-  clarity_score: number;
+  current_chapter_label: string;
   total_xp: number;
   total_workouts: number;
+  total_stars: number;
+  max_stars: number;
   current_streak: number;
   longest_streak: number;
   checkin_dates: string[];
   weekly_xp: DailyXpPoint[];
-  pillar_stats: PillarStat[];
+  week_total_xp: number;
+  streak_strip: DailyXpPoint[];
+  cognitive_profile: CognitiveProfilePayload;
+  achievements: AchievementItem[];
 }
 
 export interface GuestSyncPayload {
@@ -241,6 +343,20 @@ export function fetchMe(token: string): Promise<AuthUser> {
   return apiFetch<AuthUser>('/auth/me', { method: 'GET' }, token);
 }
 
+export function updateProfileApi(
+  token: string,
+  payload: UpdateProfilePayload
+): Promise<AuthUser> {
+  return apiFetch<AuthUser>(
+    '/auth/profile',
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    },
+    token
+  );
+}
+
 export function submitDiagnosticApi(
   token: string,
   payload: DiagnosticSubmitPayload
@@ -256,19 +372,29 @@ export function submitDiagnosticApi(
 }
 
 export function fetchTimelineApi(token: string): Promise<TimelineResponse> {
-  return apiFetch<TimelineResponse>('/progress/timeline', { method: 'GET' }, token);
+  const tz = encodeURIComponent(getDeviceTimezone());
+  return apiFetch<TimelineResponse>(
+    `/progress/timeline?tz=${tz}`,
+    { method: 'GET' },
+    token
+  );
 }
 
 export function completeStageApi(
   token: string,
   stageNumber: number,
-  score: number
+  score: number,
+  idempotencyKey?: string
 ): Promise<CompleteStageResponse> {
   return apiFetch<CompleteStageResponse>(
     `/progress/stages/${stageNumber}/complete`,
     {
       method: 'POST',
-      body: JSON.stringify({ score }),
+      body: JSON.stringify({
+        score,
+        idempotency_key: idempotencyKey ?? null,
+        tz: getDeviceTimezone(),
+      }),
     },
     token
   );
@@ -313,7 +439,26 @@ export function fetchBillingStatusApi(
 }
 
 export function fetchStatsApi(token: string): Promise<StatsResponse> {
-  return apiFetch<StatsResponse>('/progress/stats', { method: 'GET' }, token);
+  const tz = encodeURIComponent(getDeviceTimezone());
+  return apiFetch<StatsResponse>(
+    `/progress/stats?tz=${tz}`,
+    { method: 'GET' },
+    token
+  );
+}
+
+export function ackAchievementsApi(
+  token: string,
+  achievementIds: string[]
+): Promise<{ acknowledged: number }> {
+  return apiFetch<{ acknowledged: number }>(
+    '/progress/achievements/ack',
+    {
+      method: 'POST',
+      body: JSON.stringify({ achievement_ids: achievementIds }),
+    },
+    token
+  );
 }
 
 export function syncGuestSignalApi(

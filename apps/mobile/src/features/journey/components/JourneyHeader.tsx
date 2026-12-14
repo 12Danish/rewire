@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Flame, LogIn, Settings, Sparkles } from 'lucide-react-native';
+import { Flame, LogIn, Sparkles } from 'lucide-react-native';
 
 import { AppText, Wordmark } from '@/components';
 import { colors, layout, radius, spacing } from '@/theme';
@@ -8,26 +8,30 @@ import { colors, layout, radius, spacing } from '@/theme';
 interface JourneyHeaderProps {
   xp: number;
   streakDays?: number;
-  isPro?: boolean;
   isGuest?: boolean;
-  onPressSettings?: () => void;
-  onPressStats?: () => void;
-  onPressPlan?: () => void;
   onPressSignIn?: () => void;
 }
 
+function formatXpCompact(xp: number): string {
+  if (xp >= 100000) {
+    return `${(xp / 1000).toFixed(0)}k`;
+  }
+  if (xp >= 10000) {
+    return `${(xp / 1000).toFixed(1)}k`;
+  }
+  return xp.toLocaleString('en-US');
+}
+
 /**
- * Persistent compact game-style top bar placed outside the scrolling world canvas.
- * Houses wordmark, XP/streak metrics, plan pill, and inline settings/profile action.
+ * Clean 3-element Path header outside ScrollView:
+ * Left: rewire. wordmark
+ * Right: canonical Streak + Total XP (or Save action for guests).
+ * No Pro badge, no duplicate Stats link, no floating Settings gear.
  */
 export function JourneyHeader({
   xp,
   streakDays = 0,
-  isPro = false,
   isGuest = false,
-  onPressSettings,
-  onPressStats,
-  onPressPlan,
   onPressSignIn,
 }: JourneyHeaderProps) {
   return (
@@ -35,79 +39,53 @@ export function JourneyHeader({
       <Wordmark size="standard" />
 
       <View style={styles.rightCluster}>
-        {!isGuest && streakDays > 0 ? (
-          <Pressable
-            onPress={onPressStats}
-            hitSlop={6}
-            accessibilityRole="button"
-            accessibilityLabel={`${streakDays} day streak`}
-            style={({ pressed }) => [styles.metricChip, pressed && styles.pressed]}
-          >
-            <Flame size={14} color={colors.brand.vermilion} strokeWidth={2.3} />
-            <AppText variant="caption" style={styles.tabular}>
-              {streakDays}d
-            </AppText>
-          </Pressable>
-        ) : null}
-
-        <Pressable
-          onPress={onPressStats ?? onPressSignIn}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel={`${xp} XP`}
-          style={({ pressed }) => [styles.metricChip, pressed && styles.pressed]}
-        >
-          <Sparkles size={14} color={colors.brand.cobalt} strokeWidth={2.3} />
-          <AppText variant="caption" tone="cobalt" style={styles.tabular}>
-            {xp} XP
-          </AppText>
-        </Pressable>
-
         {!isGuest ? (
           <>
-            <Pressable
-              onPress={onPressPlan}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel={isPro ? 'Lifetime Pro active' : 'Free plan, upgrade to Pro'}
-              style={({ pressed }) => [
-                styles.planChip,
-                isPro && styles.planChipPro,
-                pressed && styles.pressed,
-              ]}
+            <View
+              style={styles.metricItem}
+              accessibilityLabel={`${streakDays} day streak`}
             >
-              <AppText
-                variant="label"
-                tone={isPro ? 'inverse' : 'primary'}
-                style={styles.planText}
-              >
-                {isPro ? 'PRO' : 'FREE'}
+              <Flame size={17} color={colors.brand.vermilion} strokeWidth={2.3} />
+              <AppText variant="button" tone="primary" style={styles.tabular}>
+                {streakDays}
               </AppText>
-            </Pressable>
+            </View>
 
-            <Pressable
-              onPress={onPressSettings}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Stats and settings"
-              style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+            <View
+              style={styles.metricItem}
+              accessibilityLabel={`${xp} total XP`}
             >
-              <Settings size={17} color={colors.brand.ink} strokeWidth={2.1} />
-            </Pressable>
+              <Sparkles size={17} color={colors.brand.cobalt} strokeWidth={2.3} />
+              <AppText variant="button" tone="cobalt" style={styles.tabular}>
+                {formatXpCompact(xp)}
+              </AppText>
+            </View>
           </>
         ) : (
-          <Pressable
-            onPress={onPressSignIn}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Sign in or save progress"
-            style={({ pressed }) => [styles.signInButton, pressed && styles.pressed]}
-          >
-            <LogIn size={14} color={colors.brand.cobalt} strokeWidth={2.3} />
-            <AppText variant="caption" tone="cobalt">
-              Save
-            </AppText>
-          </Pressable>
+          <>
+            <View
+              style={styles.metricItem}
+              accessibilityLabel={`${xp} provisional XP`}
+            >
+              <Sparkles size={16} color={colors.brand.cobalt} strokeWidth={2.3} />
+              <AppText variant="button" tone="cobalt" style={styles.tabular}>
+                {formatXpCompact(xp)} XP
+              </AppText>
+            </View>
+
+            <Pressable
+              onPress={onPressSignIn}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Sign in or save progress"
+              style={({ pressed }) => [styles.signInButton, pressed && styles.pressed]}
+            >
+              <LogIn size={14} color={colors.brand.cobalt} strokeWidth={2.3} />
+              <AppText variant="caption" tone="cobalt">
+                Save
+              </AppText>
+            </Pressable>
+          </>
         )}
       </View>
     </View>
@@ -128,44 +106,17 @@ const styles = StyleSheet.create({
   rightCluster: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: spacing.base,
+    flexShrink: 1,
   },
-  metricChip: {
+  metricItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.background.surface,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    borderRadius: radius.full,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
+    gap: 5,
   },
   tabular: {
     fontVariant: ['tabular-nums'],
-  },
-  planChip: {
-    backgroundColor: colors.brand.mustard,
-    borderRadius: radius.full,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-  },
-  planChipPro: {
-    backgroundColor: colors.brand.cobalt,
-  },
-  planText: {
-    fontSize: 10,
-    lineHeight: 14,
-  },
-  iconButton: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.full,
-    backgroundColor: colors.background.surface,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    alignItems: 'center',
-    justifyContent: 'center',
+    fontWeight: '700',
   },
   signInButton: {
     flexDirection: 'row',

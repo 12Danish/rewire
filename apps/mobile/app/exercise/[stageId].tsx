@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Check, Flame, X } from 'lucide-react-native';
+import { Check, Flame, Sparkles, X } from 'lucide-react-native';
 
 import { CompleteStageResponse } from '@/api/client';
 import { AppText, Button, ProgressBar, StarRewardBurst, Surface, Wordmark } from '@/components';
@@ -10,6 +10,7 @@ import { EXERCISE_CATALOG } from '@/exercises/catalog';
 import { SignalGame } from '@/features/games/signal/SignalGame';
 import { GuestSignalResult } from '@/features/games/signal/types';
 import { formatStarLabel, getStars } from '@/features/journey/stageMeta';
+import { AchievementBadgeIcon } from '@/features/stats';
 import { NoodleBadge } from '@/illustrations';
 import { triggerSuccessHaptic } from '@/lib/haptics';
 import { soundController } from '@/lib/soundController';
@@ -29,6 +30,7 @@ export default function ExercisePlayerScreen() {
 
   const exerciseSet = EXERCISE_CATALOG[stageNumber] ?? EXERCISE_CATALOG[1];
   const completeStage = useProgressStore((s) => s.completeStage);
+  const ackAchievements = useProgressStore((s) => s.ackAchievements);
   const loading = useProgressStore((s) => s.loading);
   const error = useProgressStore((s) => s.error);
 
@@ -43,6 +45,16 @@ export default function ExercisePlayerScreen() {
     total: number;
   } | null>(null);
   const [result, setResult] = useState<CompleteStageResponse | null>(null);
+  const ackedRunRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const unlocked = result?.newly_unlocked_achievements ?? [];
+    if (!result || unlocked.length === 0) return;
+    const runKey = `${result.stage_number}:${unlocked.map((a) => a.id).join(',')}`;
+    if (ackedRunRef.current === runKey) return;
+    ackedRunRef.current = runKey;
+    void ackAchievements(unlocked.map((a) => a.id));
+  }, [result, ackAchievements]);
 
   const rounds = exerciseSet.rounds;
   const currentRound = rounds[roundIdx];
@@ -114,8 +126,22 @@ export default function ExercisePlayerScreen() {
   if (result) {
     const shownCorrect = signalSummary ? signalSummary.correct : correctCount;
     const shownTotal = signalSummary ? signalSummary.total : rounds.length;
-    const earnedStars = getStars(result.score);
+    const earnedStars = result.earned_stars ?? getStars(result.score);
     const passed = earnedStars > 0;
+    const headline =
+      earnedStars === 3
+        ? 'Mind sharpened!'
+        : earnedStars === 2
+          ? 'Solid focus!'
+          : earnedStars === 1
+            ? 'Stage cleared!'
+            : 'No stars earned yet.';
+    const contributions = result.skill_contributions ?? [];
+    const maxContribution = Math.max(
+      1,
+      ...contributions.map((item) => item.points),
+    );
+    const newlyUnlocked = result.newly_unlocked_achievements ?? [];
 
     return (
       <SafeAreaView style={styles.safeArea}>
@@ -134,45 +160,119 @@ export default function ExercisePlayerScreen() {
 
           <View style={styles.victoryBody}>
             <View style={styles.victoryHero}>
-              <NoodleBadge size={96} />
+              <NoodleBadge size={92} />
               <StarRewardBurst stars={earnedStars} size={42} animate={passed} />
             </View>
-            <AppText variant="pageHeading">
-              {passed ? 'Independent thinking, unlocked.' : 'No stars earned yet.'}
-            </AppText>
-            <AppText variant="body" tone="secondary">
-              {passed
-                ? `You earned ${formatStarLabel(earnedStars)} on ${exerciseSet.title} (${shownCorrect}/${shownTotal} sharp calls).`
-                : `You got 0/${shownTotal} right on ${exerciseSet.title}. Earn at least 1 star to complete this stage and unlock the next one.`}
-            </AppText>
+
+            <View style={styles.victoryHeadlineWrap}>
+              <AppText variant="pageHeading" style={styles.centeredText}>
+                {headline}
+              </AppText>
+              <AppText variant="body" tone="secondary" style={styles.centeredText}>
+                {passed
+                  ? `${exerciseSet.title} • ${formatStarLabel(earnedStars)} (${shownCorrect}/${shownTotal} sharp calls)`
+                  : `You got 0/${shownTotal} right on ${exerciseSet.title}. Earn at least 1 star to unlock the next stage.`}
+              </AppText>
+            </View>
 
             <Surface tone="surface" style={styles.resultCard}>
               <View style={styles.resultRow}>
                 <View style={styles.resultStat}>
-                  <AppText
-                    variant="stat"
-                    tone={passed ? 'cobalt' : 'muted'}
-                  >
+                  <AppText variant="stat" tone={passed ? 'cobalt' : 'muted'}>
                     +{result.points_earned}
                   </AppText>
                   <AppText variant="caption" tone="muted">
-                    Clarity XP
+                    XP earned
                   </AppText>
                 </View>
                 <View style={styles.divider} />
                 <View style={styles.resultStat}>
                   <AppText
                     variant="stat"
-                    tone={passed ? 'success' : 'error'}
+                    tone={result.cognitive_points_earned > 0 ? 'cobalt' : 'muted'}
                   >
-                    {earnedStars}/3
+                    +{result.cognitive_points_earned}
                   </AppText>
                   <AppText variant="caption" tone="muted">
-                    Stars earned
+                    Cognitive pts
                   </AppText>
                 </View>
               </View>
             </Surface>
+
+            {contributions.length > 0 ? (
+              <Surface tone="surface" style={styles.skillsTrainedCard}>
+                <View style={styles.skillsHeader}>
+                  <AppText variant="label" tone="cobalt">
+                    SKILLS TRAINED
+                  </AppText>
+                  <AppText variant="caption" tone="muted">
+                    Added to your profile
+                  </AppText>
+                </View>
+                <View style={styles.skillsList}>
+                  {contributions.map((item) => {
+                    const ratio = Math.max(0.18, item.points / maxContribution);
+                    return (
+                      <View key={item.dimension} style={styles.skillItem}>
+                        <View style={styles.skillItemTop}>
+                          <AppText variant="supporting" style={styles.skillName}>
+                            {item.name}
+                          </AppText>
+                          <AppText variant="supporting" tone="cobalt">
+                            +{item.points} pts
+                          </AppText>
+                        </View>
+                        <View style={styles.skillBarTrack}>
+                          <View
+                            style={[
+                              styles.skillBarFill,
+                              { width: `${Math.round(ratio * 100)}%` },
+                            ]}
+                          />
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              </Surface>
+            ) : passed && result.is_replay_without_gain ? (
+              <Surface tone="stone" style={styles.replayBanner}>
+                <AppText variant="supporting" tone="secondary">
+                  Replay complete. Beat your best star rating on this stage to earn additional cognitive training points.
+                </AppText>
+              </Surface>
+            ) : null}
+
+            {newlyUnlocked.length > 0 ? (
+              <Surface tone="surface" style={styles.unlockCard}>
+                <View style={styles.unlockHeader}>
+                  <Sparkles size={16} color={colors.brand.cobalt} />
+                  <AppText variant="label" tone="cobalt">
+                    {newlyUnlocked.length === 1
+                      ? 'ACHIEVEMENT UNLOCKED'
+                      : `${newlyUnlocked.length} ACHIEVEMENTS UNLOCKED`}
+                  </AppText>
+                </View>
+                {newlyUnlocked.map((badge) => (
+                  <View key={badge.id} style={styles.unlockRow}>
+                    <AchievementBadgeIcon
+                      iconKey={badge.icon_key}
+                      unlocked
+                      size={40}
+                    />
+                    <View style={styles.unlockCopy}>
+                      <AppText variant="supporting" style={styles.skillName}>
+                        {badge.name}
+                      </AppText>
+                      <AppText variant="caption" tone="secondary">
+                        {badge.description}
+                      </AppText>
+                    </View>
+                  </View>
+                ))}
+              </Surface>
+            ) : null}
 
             {passed && result.should_show_paywall ? (
               <Surface tone="stone" style={styles.paywallTeaser}>
@@ -211,14 +311,14 @@ export default function ExercisePlayerScreen() {
                   onPress={() => router.replace('/paywall')}
                 />
                 <Button
-                  label="Back to my path"
+                  label="Continue"
                   variant="ghost"
                   onPress={() => router.replace('/(main)/home')}
                 />
               </>
             ) : (
               <Button
-                label="Back to my path"
+                label="Continue"
                 onPress={() => router.replace('/(main)/home')}
               />
             )}
@@ -533,6 +633,13 @@ const styles = StyleSheet.create({
     gap: spacing.base,
     paddingVertical: spacing.xs,
   },
+  victoryHeadlineWrap: {
+    gap: spacing.xs,
+    alignItems: 'center',
+  },
+  centeredText: {
+    textAlign: 'center',
+  },
   resultCard: {
     marginTop: spacing.xs,
   },
@@ -549,6 +656,63 @@ const styles = StyleSheet.create({
     width: 1,
     height: 44,
     backgroundColor: colors.border.default,
+  },
+  skillsTrainedCard: {
+    gap: spacing.md,
+  },
+  skillsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  skillsList: {
+    gap: spacing.sm,
+  },
+  skillItem: {
+    gap: 4,
+  },
+  skillItemTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  skillName: {
+    fontWeight: '700',
+    color: colors.text.primary,
+  },
+  skillBarTrack: {
+    height: 6,
+    borderRadius: radius.full,
+    backgroundColor: colors.background.secondary,
+    overflow: 'hidden',
+  },
+  skillBarFill: {
+    height: 6,
+    borderRadius: radius.full,
+    backgroundColor: colors.brand.cobalt,
+  },
+  replayBanner: {
+    padding: spacing.base,
+  },
+  unlockCard: {
+    gap: spacing.sm,
+    borderColor: colors.brand.cobalt,
+  },
+  unlockHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  unlockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  unlockCopy: {
+    flex: 1,
+    gap: 2,
   },
   paywallTeaser: {
     gap: spacing.xs,

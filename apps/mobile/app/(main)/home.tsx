@@ -139,7 +139,8 @@ export default function JourneyMapScreen() {
     );
     if (!node) return false;
     const absY = canvasOffsetY + node.cy;
-    return absY < scrollY + 30 || absY > scrollY + viewportHeight - 36;
+    // Show Return pill only when active node is well outside the viewport
+    return absY < scrollY + 20 || absY > scrollY + viewportHeight - 16;
   }, [worldLayout, currentStage, canvasOffsetY, scrollY, viewportHeight]);
 
   if (!user) {
@@ -187,16 +188,10 @@ export default function JourneyMapScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      {/* Persistent Game Header Outside ScrollView */}
+      {/* Persistent 3-Element Game Header Outside ScrollView */}
       <JourneyHeader
         xp={timeline?.clarity_points ?? user.clarity_points}
         streakDays={timeline?.streak_days ?? user.streak_days}
-        isPro={isPro}
-        onPressStats={() => router.push('/(main)/stats')}
-        onPressSettings={() => router.push('/(main)/stats')}
-        onPressPlan={() => {
-          if (!isPro) router.push('/paywall');
-        }}
       />
 
       <View
@@ -214,19 +209,12 @@ export default function JourneyMapScreen() {
           onScroll={handleScroll}
           scrollEventThrottle={32}
         >
-          {/* Compact Editorial Chapter Progress Strip */}
+          {/* Clean Chapter Progress Card (no Pro promo text) */}
           <ChapterProgressBanner
             completedCount={completedCount}
             totalCount={totalCount}
             earnedStars={earnedStarsTotal}
             maxStars={maxStarsTotal}
-            subCopy={
-              isPro
-                ? 'Lifetime Pro · Unlimited daily challenges'
-                : `${timeline?.weekly_free_used ?? 0} of ${
-                    timeline?.weekly_free_limit ?? 2
-                  } free weekly challenges used`
-            }
           />
 
           {/* Compact Post-Stage-3 Lifetime Pro Nudge */}

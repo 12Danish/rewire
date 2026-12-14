@@ -2,8 +2,10 @@ import { create } from 'zustand';
 
 import {
   AuthUser,
+  UpdateProfilePayload,
   fetchMe,
   requestMagicCode,
+  updateProfileApi,
   verifyMagicCode,
 } from '@/api/client';
 import { clearToken, loadToken, saveToken } from '@/lib/storage';
@@ -42,6 +44,11 @@ interface AuthState {
   submitEmail: (email: string) => Promise<{ requiresCode: boolean }>;
   verifyCode: (code: string) => Promise<void>;
   resendCode: () => Promise<void>;
+  updateProfile: (payload: UpdateProfilePayload) => Promise<AuthUser>;
+  syncUserMetrics: (metrics: {
+    clarityPoints?: number;
+    streakDays?: number;
+  }) => void;
   markDiagnosticCompleted: () => void;
   markLifetimePro: () => void;
   logout: () => Promise<void>;
@@ -139,6 +146,28 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const email = get().pendingEmail;
     if (!email) return;
     await get().submitEmail(email);
+  },
+
+  updateProfile: async (payload: UpdateProfilePayload) => {
+    const token = get().token;
+    if (!token) throw new Error('Not authenticated');
+    const updated = await updateProfileApi(token, payload);
+    set({ user: updated });
+    return updated;
+  },
+
+  syncUserMetrics: ({ clarityPoints, streakDays }) => {
+    const current = get().user;
+    if (!current) return;
+    set({
+      user: {
+        ...current,
+        clarity_points:
+          clarityPoints !== undefined ? clarityPoints : current.clarity_points,
+        streak_days:
+          streakDays !== undefined ? streakDays : current.streak_days,
+      },
+    });
   },
 
   markDiagnosticCompleted: () => {
