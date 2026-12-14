@@ -7,6 +7,26 @@ import {
   verifyMagicCode,
 } from '@/api/client';
 import { clearToken, loadToken, saveToken } from '@/lib/storage';
+import { useOnboardingStore } from '@/store/onboardingStore';
+
+async function syncGuestAndMergeUser(
+  token: string,
+  user: AuthUser
+): Promise<AuthUser> {
+  try {
+    const syncRes = await useOnboardingStore.getState().syncPendingGuestResult(token);
+    if (syncRes?.applied) {
+      return {
+        ...user,
+        clarity_points: syncRes.total_clarity_points,
+        streak_days: syncRes.streak_days,
+      };
+    }
+  } catch {
+    // non-fatal: pending guest result remains in AsyncStorage for retry
+  }
+  return user;
+}
 
 interface AuthState {
   token: string | null;
@@ -47,7 +67,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         return;
       }
       const user = await fetchMe(saved);
-      set({ token: saved, user, hydrated: true });
+      const mergedUser = await syncGuestAndMergeUser(saved, user);
+      set({ token: saved, user: mergedUser, hydrated: true });
     } catch {
       await clearToken();
       set({ token: null, user: null, hydrated: true });
@@ -61,9 +82,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const res = await requestMagicCode(email);
       if (!res.requires_code && res.access_token && res.user) {
         await saveToken(res.access_token);
+        const mergedUser = await syncGuestAndMergeUser(res.access_token, res.user);
         set({
           token: res.access_token,
-          user: res.user,
+          user: mergedUser,
           pendingEmail: null,
           emailSent: false,
           devCode: null,
@@ -96,9 +118,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       const res = await verifyMagicCode(email, code.trim());
       await saveToken(res.access_token);
+      const mergedUser = await syncGuestAndMergeUser(res.access_token, res.user);
       set({
         token: res.access_token,
-        user: res.user,
+        user: mergedUser,
         pendingEmail: null,
         emailSent: false,
         devCode: null,
@@ -134,6 +157,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   logout: async () => {
     await clearToken();
+    const onboarding = useOnboardingStore.getState();
+    if (onboarding.guestResultSynced) {
+      await onboarding.clearSyncedGuestResult();
+    }
     set({
       token: null,
       user: null,

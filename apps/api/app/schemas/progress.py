@@ -1,3 +1,6 @@
+import uuid
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -66,3 +69,23 @@ class StatsResponse(BaseModel):
     checkin_dates: list[str]
     weekly_xp: list[DailyXpPoint]
     pillar_stats: list[PillarStat]
+
+
+class GuestSyncPayload(BaseModel):
+    attempt_id: uuid.UUID
+    exercise_id: Literal["signal"] = "signal"
+    exercise_version: int = Field(default=1, ge=1, le=10)
+    rounds_total: int = Field(ge=6, le=8)
+    rounds_correct: int = Field(ge=0, le=8)
+    duration_ms: int = Field(ge=1500, le=600000)
+
+
+class GuestSyncResponse(BaseModel):
+    synced: bool
+    applied: bool
+    reason: str
+    stage_number: int = 1
+    score: int | None = None
+    points_awarded: int = 0
+    total_clarity_points: int
+    streak_days: int

@@ -11,6 +11,8 @@ from app.schemas.progress import (
     CompleteStagePayload,
     CompleteStageResponse,
     DailyXpPoint,
+    GuestSyncPayload,
+    GuestSyncResponse,
     PillarStat,
     StageNode,
     StatsResponse,
@@ -218,6 +220,75 @@ async def complete_stage(
         clarity_score=clarity_score,
         mental_power_gain_pct=gain_pct,
         should_show_paywall=should_show_paywall,
+    )
+
+
+@router.post("/sync-guest", response_model=GuestSyncResponse)
+async def sync_guest_signal(
+    payload: GuestSyncPayload,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> GuestSyncResponse:
+    if payload.rounds_correct > payload.rounds_total:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="rounds_correct cannot exceed rounds_total",
+        )
+
+    if payload.duration_ms < payload.rounds_total * 250:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="duration_ms is implausibly short for completed rounds",
+        )
+
+    existing_res = await db.execute(
+        select(StageAttempt.id)
+        .where(
+            StageAttempt.user_id == current_user.id,
+            StageAttempt.stage_number == 1,
+        )
+        .limit(1)
+    )
+    if existing_res.scalar_one_or_none() is not None:
+        return GuestSyncResponse(
+            synced=True,
+            applied=False,
+            reason="already_completed",
+            stage_number=1,
+            score=None,
+            points_awarded=0,
+            total_clarity_points=current_user.clarity_points,
+            streak_days=current_user.streak_days,
+        )
+
+    score = round((payload.rounds_correct / payload.rounds_total) * 100)
+    stage1_xp = STAGE_CATALOG[0]["xp_reward"]
+    points_earned = max(40, round(stage1_xp * (0.5 + 0.5 * (score / 100))))
+
+    attempt = StageAttempt(
+        user_id=current_user.id,
+        stage_number=1,
+        score=score,
+        points_earned=points_earned,
+    )
+    db.add(attempt)
+
+    current_user.clarity_points += points_earned
+    if current_user.streak_days == 0:
+        current_user.streak_days = 1
+
+    await db.commit()
+    await db.refresh(current_user)
+
+    return GuestSyncResponse(
+        synced=True,
+        applied=True,
+        reason="imported",
+        stage_number=1,
+        score=score,
+        points_awarded=points_earned,
+        total_clarity_points=current_user.clarity_points,
+        streak_days=current_user.streak_days,
     )
 
 

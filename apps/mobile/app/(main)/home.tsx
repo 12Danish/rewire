@@ -14,12 +14,17 @@ import { StageNode } from '@/api/client';
 import { AppText, Button, JourneyMapCanvas, Surface, Wordmark } from '@/components';
 import { NoodleBadge } from '@/illustrations';
 import { useAuthStore } from '@/store/authStore';
+import { useOnboardingStore } from '@/store/onboardingStore';
 import { useProgressStore } from '@/store/progressStore';
 import { colors, layout, radius, spacing } from '@/theme';
 
 export default function JourneyMapScreen() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
+  const token = useAuthStore((s) => s.token);
+  const guestResultJson = useOnboardingStore((s) => s.guestResultJson);
+  const guestResultSynced = useOnboardingStore((s) => s.guestResultSynced);
+  const syncPendingGuestResult = useOnboardingStore((s) => s.syncPendingGuestResult);
   const timeline = useProgressStore((s) => s.timeline);
   const loading = useProgressStore((s) => s.loading);
   const error = useProgressStore((s) => s.error);
@@ -33,10 +38,14 @@ export default function JourneyMapScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      if (user) {
-        void loadTimeline();
-      }
-    }, [user, loadTimeline])
+      if (!user) return;
+      void (async () => {
+        if (token && guestResultJson && !guestResultSynced) {
+          await syncPendingGuestResult(token);
+        }
+        await loadTimeline();
+      })();
+    }, [user, token, guestResultJson, guestResultSynced, syncPendingGuestResult, loadTimeline])
   );
 
   if (!user) {

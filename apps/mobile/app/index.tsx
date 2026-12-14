@@ -9,6 +9,7 @@ export default function EntryScreen() {
   const { reset_intro } = useLocalSearchParams<{ reset_intro?: string }>();
   const user = useAuthStore((s) => s.user);
   const introCompleted = useOnboardingStore((s) => s.introCompleted);
+  const guestResultJson = useOnboardingStore((s) => s.guestResultJson);
   const resetForDev = useOnboardingStore((s) => s.resetForDev);
   const [resetReady, setResetReady] = useState(
     !(__DEV__ && reset_intro === '1')
@@ -34,6 +35,10 @@ export default function EntryScreen() {
         }
       />
     );
+  }
+
+  if (introCompleted && guestResultJson) {
+    return <Redirect href="/welcome/preview" />;
   }
 
   if (introCompleted) {

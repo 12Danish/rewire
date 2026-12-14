@@ -1,6 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 
+import { GuestSyncResponse, syncGuestSignalApi } from '@/api/client';
+import { parseGuestSignalResult } from '@/features/games/signal/types';
+
 export const ONBOARDING_STORAGE_KEYS = {
   INTRO_COMPLETED: 'rewire:intro_completed:v1',
   GUEST_SIGNAL_RESULT: 'rewire:guest_signal_result:v1',
@@ -21,8 +24,12 @@ interface OnboardingState {
   toggleSoundMuted: () => Promise<boolean>;
   setGuestResultJson: (json: string) => Promise<void>;
   markGuestResultSynced: () => Promise<void>;
+  syncPendingGuestResult: (token: string) => Promise<GuestSyncResponse | null>;
+  clearSyncedGuestResult: () => Promise<void>;
   resetForDev: () => Promise<void>;
 }
+
+let inFlightGuestSync: Promise<GuestSyncResponse | null> | null = null;
 
 export const useOnboardingStore = create<OnboardingState>((set, get) => ({
   hydrated: false,
@@ -105,6 +112,56 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
         ONBOARDING_STORAGE_KEYS.GUEST_RESULT_SYNCED,
         'true'
       );
+    } catch {
+      // non-fatal
+    }
+  },
+
+  syncPendingGuestResult: async (token: string) => {
+    if (inFlightGuestSync) {
+      return inFlightGuestSync;
+    }
+
+    const { guestResultJson, guestResultSynced } = get();
+    if (!token || guestResultSynced || !guestResultJson) {
+      return null;
+    }
+
+    const parsed = parseGuestSignalResult(guestResultJson);
+    if (!parsed) {
+      return null;
+    }
+
+    inFlightGuestSync = (async () => {
+      try {
+        const res = await syncGuestSignalApi(token, {
+          attempt_id: parsed.attemptId,
+          exercise_id: 'signal',
+          exercise_version: parsed.exerciseVersion ?? 1,
+          rounds_total: parsed.roundsTotal,
+          rounds_correct: parsed.roundsCorrect,
+          duration_ms: parsed.durationMs,
+        });
+        await get().markGuestResultSynced();
+        return res;
+      } catch {
+        // Keep guestResultSynced=false so authStore/home can retry safely
+        return null;
+      } finally {
+        inFlightGuestSync = null;
+      }
+    })();
+
+    return inFlightGuestSync;
+  },
+
+  clearSyncedGuestResult: async () => {
+    set({ guestResultJson: null, guestResultSynced: false });
+    try {
+      await AsyncStorage.multiRemove([
+        ONBOARDING_STORAGE_KEYS.GUEST_SIGNAL_RESULT,
+        ONBOARDING_STORAGE_KEYS.GUEST_RESULT_SYNCED,
+      ]);
     } catch {
       // non-fatal
     }

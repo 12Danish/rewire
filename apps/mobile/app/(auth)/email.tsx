@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText, Button, Input, Surface, Wordmark } from '@/components';
 import { NoodleBadge } from '@/illustrations';
 import { useAuthStore } from '@/store/authStore';
+import { useOnboardingStore } from '@/store/onboardingStore';
 import { colors, layout, spacing } from '@/theme';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -24,6 +25,9 @@ export default function EmailScreen() {
   const loading = useAuthStore((s) => s.loading);
   const storeError = useAuthStore((s) => s.error);
   const clearError = useAuthStore((s) => s.clearError);
+  const guestResultJson = useOnboardingStore((s) => s.guestResultJson);
+  const guestResultSynced = useOnboardingStore((s) => s.guestResultSynced);
+  const hasPendingGuestResult = Boolean(guestResultJson && !guestResultSynced);
 
   const [email, setEmail] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
@@ -55,7 +59,12 @@ export default function EmailScreen() {
       if (requiresCode) {
         router.push('/(auth)/verify');
       } else {
-        router.replace('/(main)/home');
+        const authedUser = useAuthStore.getState().user;
+        router.replace(
+          authedUser?.has_completed_diagnostic
+            ? '/(main)/home'
+            : '/(onboarding)/diagnostic'
+        );
       }
     } catch {
       // error is captured in authStore
@@ -97,8 +106,9 @@ export default function EmailScreen() {
             <Surface tone="surface" style={styles.noodleRow}>
               <NoodleBadge size={56} />
               <AppText variant="supporting" tone="secondary" style={styles.flex}>
-                Your progress, Clarity Points, and lifetime unlock stay synced
-                to this email.
+                {hasPendingGuestResult
+                  ? 'Enter your email to save Stage 1 and unlock your personalized path.'
+                  : 'Your progress, Clarity Points, and lifetime unlock stay synced to this email.'}
               </AppText>
             </Surface>
 

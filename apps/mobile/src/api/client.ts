@@ -145,6 +145,26 @@ export interface StatsResponse {
   pillar_stats: PillarStat[];
 }
 
+export interface GuestSyncPayload {
+  attempt_id: string;
+  exercise_id: 'signal';
+  exercise_version: number;
+  rounds_total: number;
+  rounds_correct: number;
+  duration_ms: number;
+}
+
+export interface GuestSyncResponse {
+  synced: boolean;
+  applied: boolean;
+  reason: string;
+  stage_number: number;
+  score: number | null;
+  points_awarded: number;
+  total_clarity_points: number;
+  streak_days: number;
+}
+
 export async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
@@ -288,4 +308,18 @@ export function fetchBillingStatusApi(
 
 export function fetchStatsApi(token: string): Promise<StatsResponse> {
   return apiFetch<StatsResponse>('/progress/stats', { method: 'GET' }, token);
+}
+
+export function syncGuestSignalApi(
+  token: string,
+  payload: GuestSyncPayload
+): Promise<GuestSyncResponse> {
+  return apiFetch<GuestSyncResponse>(
+    '/progress/sync-guest',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    token
+  );
 }

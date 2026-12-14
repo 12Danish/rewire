@@ -58,7 +58,12 @@ export default function VerifyCodeScreen() {
 
     try {
       await verifyCode(digits);
-      router.replace('/(main)/home');
+      const authedUser = useAuthStore.getState().user;
+      router.replace(
+        authedUser?.has_completed_diagnostic
+          ? '/(main)/home'
+          : '/(onboarding)/diagnostic'
+      );
     } catch {
       // error is captured in authStore
     }
