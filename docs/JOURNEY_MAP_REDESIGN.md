@@ -21,7 +21,7 @@ Prior to this redesign, the journey map suffered from five structural and visual
 ## 2. Design & Art Direction Decisions
 
 - **Contemporary Bauhaus Editorial + Monument Valley Environmental Path:** Preserved the exact **rewire.** typography (`Inter`, lowercase `rewire.` wordmark) and palette (`#F5F0E6` Warm Cream, `#171717` Ink, `#243BC5` Cobalt Blue, `#E5B94B` Mustard Yellow, `#D94A38` Vermilion Red, `#E5DFD2` Warm Stone, `#FA6394` Noodle Pink) while introducing an illustrated landscape.
-- **Preserved Product & Backend Logic:** Zero changes to PostgreSQL tables, FastAPI endpoints, XP/star thresholds (`>= 90%` -> 3 stars, `>= 70%` -> 2 stars, completed otherwise -> 1 star), exercise routes (`/exercise/[stageId]`), guest sync, or the Stage 3 `$29` Stripe Lifetime Pro paywall trigger.
+- **Preserved Product & Backend Logic:** Zero changes to PostgreSQL tables, FastAPI endpoints, exercise routes (`/exercise/[stageId]`), guest sync, or the Stage 3 `$29` Stripe Lifetime Pro paywall trigger. Star display thresholds in [stageMeta.ts](file:///home/danish/rewire/apps/mobile/src/features/journey/stageMeta.ts) use `<= 30%` (1 star), `31%–74%` (2 stars), and `>= 75%` (3 stars), surfaced with animated star bursts in [StarRewardBurst.tsx](file:///home/danish/rewire/apps/mobile/src/components/StarRewardBurst.tsx) across completion and preview screens.
 
 ---
 
@@ -79,11 +79,11 @@ From back to front inside [JourneyCanvas.tsx](file:///home/danish/rewire/apps/mo
 ## 7. Verification & Screenshot Inspection Results
 
 1. **TypeScript Static Check:** `npm --prefix apps/mobile run typecheck` (`tsc --noEmit`) passed with **0 errors**.
-2. **Expo Web Production Bundle:** `cd apps/mobile && npx expo export -p web` succeeded (`2,855` modules, `43` assets including `journey-map-background.png`, `20` web route bundles; temporary `apps/mobile/dist` cleaned up afterwards).
-3. **Rendered Headless Chromium Visual QA (`390×844` mobile viewport, 0 console errors):**
-   - **Top View:** Confirmed compact `JourneyHeader` (`rewire.`, `112 XP`, `Save`), `CHAPTER 01 · THE AWAKENING` banner, seamless sky above Observatory/Sun, Stage 1 completed in Cobalt Blue with 2/3 Mustard stars, pink completed segment entering dead-center into Stage 2 (`Deduction.`), `"START"` badge, and Noodle positioned cleanly beside Stage 2 with `"Ready for the next one?"`.
-   - **Middle & Bottom Views:** Verified the stone centerline path runs through the exact center of Stages 1, 2, 3, 4, and Stage 5 Summit (`Consequences.`), fixed bottom hill edge transition with a `32px` SVG feather gradient, deepened Pro-locked Warm Stone tactile face/lip contrast, and shortened the guest sign-in ghost button copy (`"I already have an account"`) so it fits cleanly on one line.
-   - **Stage Preview Sheet:** Clicked `Stage 2: Deduction.` and confirmed smooth backdrop dim, `STAGE 02 · STRUCTURED LOGIC` eyebrow, full exercise title (`Constraint Deduction Matrix`), `3 min` / `+180 XP` pills, close button, and contextual CTA.
+2. **Expo Web Production Bundle:** `cd apps/mobile && npx expo export -p web` succeeded (`2,857` modules, `43` assets including `journey-map-background.png`, `20` web route bundles; temporary `apps/mobile/dist` cleaned up afterwards).
+3. **Rendered Headless Chromium Visual QA (`390×844` & narrow Android `360×800`, 0 console errors):**
+   - Confirmed zero text overflow in the 2-tier [ChapterProgressBanner.tsx](file:///home/danish/rewire/apps/mobile/src/features/journey/components/ChapterProgressBanner.tsx) (`CHAPTER 01`, star pill, stage count, `"The Awakening"`).
+   - Placed non-Noodle stage labels (`Stage 01 Signal.`, `Stage 03 First Principles.`, `Stage 04 · PRO Steelman.`) beside their buttons (`labelSide = 'left' | 'right'`) with `rowGap = 174`, keeping the sweeping Noodle-pink completed path unobstructed.
+   - Verified the 1.5s auto-appearing [GuestSaveSheet.tsx](file:///home/danish/rewire/apps/mobile/src/features/journey/components/GuestSaveSheet.tsx) modal and [StagePreviewSheet.tsx](file:///home/danish/rewire/apps/mobile/src/features/journey/components/StagePreviewSheet.tsx) star-rating display on `360×800`, then tightened `GuestSaveSheet` CTA row layout so all actions fit cleanly without bottom clipping.
 
 ---
 
