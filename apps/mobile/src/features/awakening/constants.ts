@@ -69,6 +69,10 @@ export const SOUND_VOLUMES: Record<SoundCueKey, number> = {
   confetti_burst: 0.55,
   star_fill: 0.45,
   star_reward: 0.62,
+  echo_node: 0.6,
+  echo_dissolve: 1.0,
+  echo_error: 0.46,
+  echo_complete: 0.58,
 };
 
 /**
@@ -106,4 +110,8 @@ export const SOUND_SOURCES: Record<SoundCueKey, number> = {
   confetti_burst: require('../../../assets/sounds/confetti_burst.mp3'),
   star_fill: require('../../../assets/sounds/star_fill.mp3'),
   star_reward: require('../../../assets/sounds/star_reward.mp3'),
+  echo_node: require('../../../assets/sounds/echo_node.mp3'),
+  echo_dissolve: require('../../../assets/sounds/echo_dissolve.mp3'),
+  echo_error: require('../../../assets/sounds/echo_error.mp3'),
+  echo_complete: require('../../../assets/sounds/echo_complete.mp3'),
 };

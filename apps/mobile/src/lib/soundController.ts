@@ -14,10 +14,13 @@ import { SoundCueKey } from '@/features/awakening/types';
 export interface PlaySoundOptions {
   minIntervalMs?: number;
   playbackRate?: number;
+  preservePitch?: boolean;
 }
 
 class SoundController {
   private players = new Map<SoundCueKey, AudioPlayer>();
+  private polyPools = new Map<SoundCueKey, AudioPlayer[]>();
+  private polyCursor = new Map<SoundCueKey, number>();
   private fadeTimers = new Map<SoundCueKey, ReturnType<typeof setInterval>>();
   private lastPlayedAt = new Map<SoundCueKey, number>();
   private muted = false;
@@ -107,6 +110,15 @@ class SoundController {
         // ignore disposed player
       }
     });
+    this.polyPools.forEach((pool) => {
+      pool.forEach((player) => {
+        try {
+          player.muted = muted;
+        } catch {
+          // ignore disposed player
+        }
+      });
+    });
   }
 
   isMuted(): boolean {
@@ -137,20 +149,129 @@ class SoundController {
     try {
       player.volume = SOUND_VOLUMES[key];
       player.muted = this.muted;
-      if (
-        options?.playbackRate !== undefined &&
-        typeof player.setPlaybackRate === 'function'
-      ) {
-        try {
-          player.setPlaybackRate(options.playbackRate);
-        } catch {
-          // ignore on platforms without playback rate support
-        }
-      }
+      this.applyPlaybackRate(player, options?.playbackRate, options?.preservePitch);
       void player.seekTo(0).catch(() => {});
       player.play();
     } catch {
       // Fail silently (e.g. Web autoplay blocked before first gesture)
+    }
+  }
+
+  /**
+   * Plays a cue through a small round-robin voice pool (default 3 voices) so
+   * rapidly repeated musical notes ring naturally without clipping the prior decay tail.
+   */
+  playPolyphonic(
+    key: SoundCueKey,
+    options?: PlaySoundOptions & { voices?: number }
+  ): void {
+    if (this.muted) return;
+
+    const minIntervalMs = options?.minIntervalMs ?? 0;
+    const now = Date.now();
+    if (minIntervalMs > 0) {
+      const prev = this.lastPlayedAt.get(key) ?? 0;
+      if (now - prev < minIntervalMs) {
+        return;
+      }
+    }
+    this.lastPlayedAt.set(key, now);
+
+    const voices = Math.max(1, Math.min(4, options?.voices ?? 3));
+    const player = this.getNextPolyPlayer(key, voices);
+    if (!player) return;
+
+    try {
+      player.volume = SOUND_VOLUMES[key];
+      player.muted = this.muted;
+      this.applyPlaybackRate(player, options?.playbackRate, options?.preservePitch);
+      void player.seekTo(0).catch(() => {});
+      player.play();
+    } catch {
+      // Fail silently on restricted environments
+    }
+  }
+
+  async preloadPolyphonicCue(key: SoundCueKey, voices = 3): Promise<void> {
+    await this._ensureAudioMode();
+    const count = Math.max(1, Math.min(4, voices));
+    try {
+      await preload(SOUND_SOURCES[key]);
+    } catch {
+      // non-fatal
+    }
+    const pool = this.polyPools.get(key) ?? [];
+    while (pool.length < count) {
+      try {
+        const player = createAudioPlayer(SOUND_SOURCES[key]);
+        player.volume = SOUND_VOLUMES[key];
+        player.muted = this.muted;
+        pool.push(player);
+      } catch {
+        break;
+      }
+    }
+    if (pool.length > 0) {
+      this.polyPools.set(key, pool);
+    }
+  }
+
+  private getNextPolyPlayer(key: SoundCueKey, voices: number): AudioPlayer | null {
+    let pool = this.polyPools.get(key);
+    if (!pool) {
+      pool = [];
+      this.polyPools.set(key, pool);
+    }
+
+    if (pool.length < voices) {
+      try {
+        const player = createAudioPlayer(SOUND_SOURCES[key]);
+        player.volume = SOUND_VOLUMES[key];
+        player.muted = this.muted;
+        pool.push(player);
+      } catch {
+        // use whatever is already in the pool
+      }
+    }
+
+    if (pool.length === 0) {
+      return this.getOrCreatePlayer(key);
+    }
+
+    const idx = (this.polyCursor.get(key) ?? 0) % pool.length;
+    this.polyCursor.set(key, (idx + 1) % pool.length);
+    return pool[idx];
+  }
+
+  private applyPlaybackRate(
+    player: AudioPlayer,
+    rate: number | undefined,
+    preservePitch: boolean | undefined
+  ): void {
+    const safeRate =
+      rate !== undefined && Number.isFinite(rate)
+        ? Math.max(0.5, Math.min(2.0, rate))
+        : 1.0;
+
+    try {
+      if (preservePitch !== undefined && 'shouldCorrectPitch' in player) {
+        player.shouldCorrectPitch = preservePitch;
+      }
+      if (typeof player.setPlaybackRate === 'function') {
+        player.setPlaybackRate(safeRate);
+      }
+    } catch {
+      // Graceful fallback to normal 1.0x pitch/rate if platform rejects rate shift
+      try {
+        if ('shouldCorrectPitch' in player) {
+          player.shouldCorrectPitch = true;
+        }
+        if (typeof player.setPlaybackRate === 'function') {
+          player.setPlaybackRate(1.0);
+        }
+      } catch {
+        // ignore
+      }
     }
   }
 
@@ -194,6 +315,16 @@ class SoundController {
         // ignore
       }
     });
+    this.polyPools.forEach((pool, key) => {
+      pool.forEach((player) => {
+        try {
+          player.pause();
+          player.volume = SOUND_VOLUMES[key];
+        } catch {
+          // ignore
+        }
+      });
+    });
   }
 
   dispose(): void {
@@ -206,6 +337,17 @@ class SoundController {
       }
     });
     this.players.clear();
+    this.polyPools.forEach((pool) => {
+      pool.forEach((player) => {
+        try {
+          player.remove();
+        } catch {
+          // ignore
+        }
+      });
+    });
+    this.polyPools.clear();
+    this.polyCursor.clear();
     this.initialized = false;
     this.preloadPromise = null;
   }

@@ -18,7 +18,11 @@ export type SoundCueKey =
   | 'bulb_activate'
   | 'confetti_burst'
   | 'star_fill'
-  | 'star_reward';
+  | 'star_reward'
+  | 'echo_node'
+  | 'echo_dissolve'
+  | 'echo_error'
+  | 'echo_complete';
 
 export type TimelineCueId =
   | 'wordmark_sweep'

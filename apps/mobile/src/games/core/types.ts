@@ -1,4 +1,4 @@
-export type GameType = 'circuit' | 'deduction' | 'first_principles' | 'steelman' | 'consequences';
+export type GameType = 'circuit' | 'echo' | 'deduction' | 'first_principles' | 'steelman' | 'consequences';
 
 export type GameLifecycle =
   | 'initializing'
