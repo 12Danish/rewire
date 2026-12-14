@@ -70,9 +70,10 @@ DIFFICULTY_MULTIPLIERS: dict[str, float] = {
 
 @dataclass(frozen=True)
 class CoverageConfig:
-    min_exercises: int = 3
-    min_exposure: float = 1.0
+    min_exercises: int = 1
+    min_exposure: float = 0.10
     min_weight: float = 0.10
+    prior_exposure: float = 0.45
 
 
 DEFAULT_COVERAGE_CONFIG = CoverageConfig()

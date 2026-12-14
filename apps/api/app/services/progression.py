@@ -265,6 +265,7 @@ async def ensure_previous_week_snapshot(
     attempts: list[StageAttempt],
     tz_name: str | None,
     now: datetime | None = None,
+    refresh_existing: bool = False,
 ) -> CognitiveSnapshot | None:
     period_key, cutoff_utc = get_previous_week_boundary(tz_name, now)
 
@@ -277,7 +278,7 @@ async def ensure_previous_week_snapshot(
         )
     )
     existing = existing_res.scalar_one_or_none()
-    if existing is not None:
+    if existing is not None and not refresh_existing:
         return existing
 
     # Check whether user has any passing attempt on or before cutoff_utc
@@ -306,6 +307,14 @@ async def ensure_previous_week_snapshot(
         return earlier_res.scalar_one_or_none()
 
     profile, tp_by_dim = compute_as_of_profile(attempts, cutoff_utc)
+    if existing is not None:
+        existing.scores = profile.scores_map
+        existing.training_points = tp_by_dim
+        existing.assessment_coverage = profile.coverage_map
+        existing.snapshot_at = cutoff_utc
+        await db.flush()
+        return existing
+
     snap = CognitiveSnapshot(
         user_id=user.id,
         snapshot_type="weekly",
@@ -389,9 +398,6 @@ async def maybe_create_or_update_baseline(
     now: datetime,
     source: str = "computed",
 ) -> CognitiveSnapshot | None:
-    completed_stages = {r.stage_number for r in best_rows if r.best_stars > 0}
-    chapter1_done = {1, 2, 3, 4, 5}.issubset(completed_stages)
-
     existing_res = await db.execute(
         select(CognitiveSnapshot).where(
             CognitiveSnapshot.user_id == user.id,
@@ -403,7 +409,7 @@ async def maybe_create_or_update_baseline(
     existing = existing_res.scalar_one_or_none()
 
     if existing is None:
-        if not chapter1_done:
+        if profile.assessed_count == 0:
             return None
         snap = CognitiveSnapshot(
             user_id=user.id,
@@ -886,8 +892,15 @@ async def backfill_existing_users(db: AsyncSession) -> dict[str, int]:
         )
         tp_totals = await _load_training_points_totals(db, user.id)
 
-        await ensure_previous_week_snapshot(db, user, passing, user.timezone_name, now)
+        await ensure_previous_week_snapshot(
+            db, user, passing, user.timezone_name, now, refresh_existing=True
+        )
         await upsert_current_snapshot(db, user, profile, tp_totals, now)
+        if passing:
+            first_profile, first_tp = compute_as_of_profile(passing[:1], passing[0].completed_at)
+            await maybe_create_or_update_baseline(
+                db, user, best_list, first_profile, first_tp, passing[0].completed_at, source="reconstructed"
+            )
         await maybe_create_or_update_baseline(
             db, user, best_list, profile, tp_totals, now, source="reconstructed"
         )

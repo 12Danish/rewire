@@ -186,6 +186,9 @@ export function AccountSheet({
                   Sign out
                 </AppText>
               </Pressable>
+              <AppText variant="caption" tone="muted" style={styles.signOutHint}>
+                Signs out and replays the Awakening intro the next time you open rewire.
+              </AppText>
 
               {__DEV__ && onDevReplayAwakening ? (
                 <Surface tone="stone" style={styles.devBox}>
@@ -305,6 +308,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingVertical: spacing.md,
     backgroundColor: colors.background.primary,
+  },
+  signOutHint: {
+    textAlign: 'center',
   },
   pressed: {
     opacity: 0.78,

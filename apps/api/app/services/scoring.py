@@ -159,7 +159,8 @@ def compute_proficiency_profile(
 
         exposure = round(denominator, 4)
         if denominator > 0.0:
-            raw_val = 100.0 * (numerator / denominator)
+            denom_with_prior = denominator + max(0.0, coverage_config.prior_exposure)
+            raw_val = 100.0 * (numerator / denom_with_prior)
             raw_clamped = max(0.0, min(100.0, raw_val))
             raw_score: float | None = round(raw_clamped, 2)
         else:

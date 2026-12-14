@@ -90,6 +90,7 @@ export default function StatsScreen() {
 
   const handleLogout = async () => {
     setAccountOpen(false);
+    await resetForDev();
     resetProgress();
     await logout();
     router.replace('/');

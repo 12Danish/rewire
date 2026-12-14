@@ -202,20 +202,30 @@ class CognitiveScoringUnitTests(unittest.TestCase):
         )
         meta_map = {"ex_a": meta_a, "ex_b": meta_b, "ex_c": meta_c}
 
-        # Two exercises only: raw score matches 0.60 / 0.80 = 75.0,
-        # but coverage requires >= 3 exercises & exposure >= 1.0, so score stays None.
+        # Two exercises touching logical_reasoning & problem_solving activate them with
+        # confidence smoothing (numerator / (denominator + 0.45)), while untouched
+        # critical_thinking stays unassessed (None) until an exercise engages it.
         bests_two = [
             BestPerfInput("ex_a", best_stars=3, max_stars=3, difficulty="beginner"),
             BestPerfInput("ex_b", best_stars=1, max_stars=2, difficulty="expert"),
         ]
         partial = compute_proficiency_profile(bests_two, meta_map)
         lr_partial = partial.dimensions["logical_reasoning"]
-        self.assertAlmostEqual(lr_partial.raw_score or 0.0, 75.0, places=2)
-        self.assertFalse(lr_partial.assessed)
-        self.assertIsNone(lr_partial.score)
+        # numerator = 0.4*1*1 + 0.2*2*0.5 = 0.60, denominator = 0.80, prior = 0.45 => 0.60/1.25 = 48.0
+        self.assertAlmostEqual(lr_partial.raw_score or 0.0, 48.0, places=2)
+        self.assertTrue(lr_partial.assessed)
+        self.assertAlmostEqual(lr_partial.score or 0.0, 48.0, places=1)
+        self.assertFalse(partial.dimensions["critical_thinking"].assessed)
         self.assertIsNone(partial.dimensions["critical_thinking"].raw_score)
+        self.assertIsNone(partial.dimensions["critical_thinking"].score)
 
-        # Adding 3rd exercise raises exercise_count=3 and exposure=0.4+0.4+0.375=1.175 >= 1.0
+        # Explicit strict coverage gate (min_exercises=3, min_exposure=1.0, prior=0.0) holds scores until 3
+        strict_cfg = CoverageConfig(min_exercises=3, min_exposure=1.0, prior_exposure=0.0)
+        strict_partial = compute_proficiency_profile(bests_two, meta_map, strict_cfg)
+        self.assertFalse(strict_partial.dimensions["logical_reasoning"].assessed)
+        self.assertIsNone(strict_partial.dimensions["logical_reasoning"].score)
+
+        # Adding 3rd exercise raises numerator=0.60+0.375=0.975, denom=1.175, prior=0.45 => 60.0
         bests_three = bests_two + [
             BestPerfInput("ex_c", best_stars=3, max_stars=3, difficulty="medium"),
         ]
@@ -223,6 +233,7 @@ class CognitiveScoringUnitTests(unittest.TestCase):
         lr_full = full.dimensions["logical_reasoning"]
         self.assertTrue(lr_full.assessed)
         self.assertIsNotNone(lr_full.score)
+        self.assertGreater(lr_full.score or 0.0, lr_partial.score or 0.0)
         self.assertGreaterEqual(lr_full.score or 0.0, 0.0)
         self.assertLessEqual(lr_full.score or 0.0, 100.0)
 
@@ -232,7 +243,7 @@ class CognitiveScoringUnitTests(unittest.TestCase):
         ]
         dup_prof = compute_proficiency_profile(bests_dup, meta_map)
         self.assertEqual(dup_prof.dimensions["logical_reasoning"].exercise_count, 2)
-        self.assertAlmostEqual(dup_prof.dimensions["logical_reasoning"].raw_score or 0.0, 75.0)
+        self.assertAlmostEqual(dup_prof.dimensions["logical_reasoning"].raw_score or 0.0, 48.0)
 
     def test_incremental_training_points_delta_prevents_farming(self):
         w = _weights(lr=0.40, ct=0.30, ps=0.20, fa=0.10)
@@ -319,12 +330,15 @@ class StreakAndSnapshotUnitTests(unittest.TestCase):
         prev_prof, _ = compute_as_of_profile(attempts, cutoff, EXERCISE_BY_ID)
         curr_prof, _ = compute_as_of_profile(attempts, t_next, EXERCISE_BY_ID)
 
-        # Before Stages 4 & 5, critical_thinking had only 2 exercises -> unassessed
-        self.assertFalse(prev_prof.dimensions["critical_thinking"].assessed)
-        self.assertIsNone(prev_prof.dimensions["critical_thinking"].score)
-        # By t_next (Stages 1, 3, 4, 5), critical_thinking has 4 exercises -> assessed!
+        # Before Stages 4 & 5, critical_thinking had only 2 exercises (50.0), without leaking Stages 4 & 5
+        self.assertEqual(prev_prof.dimensions["critical_thinking"].exercise_count, 2)
+        self.assertTrue(prev_prof.dimensions["critical_thinking"].assessed)
+        self.assertAlmostEqual(prev_prof.dimensions["critical_thinking"].score or 0.0, 50.0, places=1)
+        # By t_next (Stages 1, 3, 4, 5), critical_thinking reaches 4 exercises and higher score (79.7)
+        self.assertEqual(curr_prof.dimensions["critical_thinking"].exercise_count, 4)
         self.assertTrue(curr_prof.dimensions["critical_thinking"].assessed)
-        self.assertEqual(curr_prof.dimensions["critical_thinking"].score, 100.0)
+        self.assertGreater(curr_prof.dimensions["critical_thinking"].score or 0.0, 75.0)
+        self.assertLess(curr_prof.dimensions["critical_thinking"].score or 0.0, 100.0)
 
 
 class AchievementUnitTests(unittest.TestCase):
@@ -450,14 +464,15 @@ class DatabaseProgressionIntegrationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(tl["streak_days"], st["current_streak"])
             self.assertEqual(st["total_stars"], 15)
             self.assertTrue(st["cognitive_profile"]["has_baseline"])
-            self.assertEqual(st["cognitive_profile"]["assessed_count"], 5)
+            self.assertEqual(st["cognitive_profile"]["assessed_count"], 6)
 
-            # Working Memory must stay unassessed in Chapter 1 (never fabricated as 0)
+            # All 6 Chapter 1 dimensions show confidence-smoothed scores in (0, 100)
             dims = {d["dimension"]: d for d in st["cognitive_profile"]["dimensions"]}
-            self.assertFalse(dims["working_memory"]["assessed"])
-            self.assertIsNone(dims["working_memory"]["current_score"])
+            self.assertTrue(dims["working_memory"]["assessed"])
+            self.assertGreater(dims["working_memory"]["current_score"], 40.0)
             self.assertTrue(dims["critical_thinking"]["assessed"])
-            self.assertEqual(dims["critical_thinking"]["current_score"], 100.0)
+            self.assertGreater(dims["critical_thinking"]["current_score"], 75.0)
+            self.assertLess(dims["critical_thinking"]["current_score"], 100.0)
 
             # Test PATCH /auth/profile
             prof_res = await client.patch(

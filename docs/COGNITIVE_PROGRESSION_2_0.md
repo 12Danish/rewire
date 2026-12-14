@@ -66,16 +66,11 @@ Migration `0002_cognitive_progression_2_0` (`apps/api/alembic/versions/0002_cogn
 | 4 | `steelman_001` | `hard` (1.75) | 0.20 | 0.00 | 0.15 | 0.00 | 0.50 | 0.15 |
 | 5 | `consequences_001` | `hard` (1.75) | 0.25 | 0.35 | 0.00 | 0.00 | 0.25 | 0.15 |
 
-### Chapter 1 Coverage Disclosure
-The assessment gate requires **`min_exercises >= 3`** (with dimension weight `>= 0.10`) **and `min_exposure >= 1.00`** (`sum(weight * difficulty_multiplier)`). Completing all 5 exercises in Chapter 1 assesses **5 of 6 dimensions**:
-- `logical_reasoning`: 4 exercises, exposure `1.15` (Assessed)
-- `problem_solving`: 3 exercises, exposure `1.3875` (Assessed)
-- `focus_attention`: 3 exercises, exposure `1.0375` (Assessed)
-- `critical_thinking`: 4 exercises, exposure `1.7625` (Assessed)
-- `creative_thinking`: 3 exercises, exposure `1.05` (Assessed)
-- **`working_memory`**: **2 exercises (`signal_001`, `deduction_001`), exposure `0.5125 < 1.00`**
-
-Rather than fabricating weights on Stages 3–5 where Working Memory is not genuinely exercised, `working_memory` remains honestly marked **`Assessing (2/3)`** on the radar chart until a third Working Memory exercise is introduced in Chapter 2.
+### Chapter 1 Coverage & Confidence Smoothing
+To give immediate visual signal after early stages while preventing a single beginner exercise from inflating a dimension to 100%, scoring uses **Bayesian confidence smoothing** (`min_exercises >= 1`, `min_exposure >= 0.10`, `prior_exposure = 0.45`):
+- **Untouched dimensions (`exposure = 0`)**: stay honestly `Assessing` (`None`) until an exercise actually engages them.
+- **After Stages 1–3**: all **6 dimensions** activate (`50` to `63` for 3-star scores), so the user immediately sees a full Cognitive Profile polygon instead of a blank chart.
+- **Full Chapter 1 (Stages 1–5)**: all 6 dimensions are assessed, with `working_memory` (`2` exercises, `0.5125` exposure) cleanly weighted lower than heavily trained dimensions like `critical_thinking` (`4` exercises, `1.7625` exposure).
 
 ---
 
@@ -89,10 +84,10 @@ Rather than fabricating weights on Stages 3–5 where Working Memory is not genu
   - `dimension_points[d] = total_points * cognitive_weights[d]`
 - **Incremental replay protection**:
   - Points ledger receives only `max(0, candidate_total - previous_best_total)` split by `cognitive_weights`. Repeating a stage with equal or lower stars yields `0` additional cognitive points.
-- **Normalized proficiency (`0..100`)**:
-  - `proficiency[d] = 100 * sum(w_i,d * mult_i * best_perf_i) / sum(w_i,d * mult_i)` across unique completed exercises with `best_stars > 0`, gated by `exercise_count >= 3` and `exposure >= 1.0`.
+- **Confidence-smoothed normalized proficiency (`0..100`)**:
+  - `proficiency[d] = 100 * sum(w_i,d * mult_i * best_perf_i) / (sum(w_i,d * mult_i) + 0.45)` across unique completed exercises with `best_stars > 0`, activated once `exercise_count >= 1` and `exposure >= 0.10`.
 - **Historical snapshots**:
-  - `baseline`: first passing snapshot, immutable once written.
+  - `baseline`: immutable first passing snapshot per dimension (`Since start`), preserving initial dimension values as later stages unlock new dimensions.
   - `previous_week`: as-of proficiency computed strictly from best performances on or before `today - 7 days` in the user's timezone (`reconstruct_best_records_as_of`), preventing future-attempt leakage.
 - **Canonical streaks**:
   - Counts consecutive local calendar days with at least one `stage_attempts` row in `user.timezone_name` (active if checked in today or yesterday). Multiple workouts on the same day increment workouts/XP without double-counting streak days.
