@@ -25,10 +25,10 @@ GAIN_PER_STAGE_PCT = 8
 STAGE_CATALOG = [
     {
         "stage_number": 1,
-        "title": "Spot the Hollow Reasoning",
-        "subtitle": "Catch fluent, AI-style arguments that sound smart but collapse under scrutiny.",
+        "title": "Signal — Stroop Interference",
+        "subtitle": "Resist autopilot: identify the ink colour, not the word.",
         "pillar": "focus",
-        "duration_label": "2 min",
+        "duration_label": "1 min",
         "xp_reward": 120,
         "requires_pro": False,
     },

@@ -26,7 +26,7 @@ export interface StageExerciseSet {
 export const EXERCISE_CATALOG: Record<number, StageExerciseSet> = {
   1: {
     stageNumber: 1,
-    title: 'Spot the Hollow Reasoning',
+    title: 'Signal — Stroop Interference',
     pillar: 'focus',
     pillarLabel: 'FOCUS & SIGNAL',
     rounds: [

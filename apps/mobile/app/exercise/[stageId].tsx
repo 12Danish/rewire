@@ -7,7 +7,11 @@ import { Check, Flame, X } from 'lucide-react-native';
 import { CompleteStageResponse } from '@/api/client';
 import { AppText, Button, ProgressBar, Surface, Wordmark } from '@/components';
 import { EXERCISE_CATALOG } from '@/exercises/catalog';
+import { SignalGame } from '@/features/games/signal/SignalGame';
+import { GuestSignalResult } from '@/features/games/signal/types';
 import { NoodleBadge } from '@/illustrations';
+import { triggerSuccessHaptic } from '@/lib/haptics';
+import { soundController } from '@/lib/soundController';
 import { useProgressStore } from '@/store/progressStore';
 import { colors, layout, radius, spacing } from '@/theme';
 
@@ -32,6 +36,10 @@ export default function ExercisePlayerScreen() {
   const [checked, setChecked] = useState(false);
   const [correctCount, setCorrectCount] = useState(0);
   const [combo, setCombo] = useState(0);
+  const [signalSummary, setSignalSummary] = useState<{
+    correct: number;
+    total: number;
+  } | null>(null);
   const [result, setResult] = useState<CompleteStageResponse | null>(null);
 
   const rounds = exerciseSet.rounds;
@@ -72,7 +80,25 @@ export default function ExercisePlayerScreen() {
     }
   };
 
+  const handleSignalComplete = async (signalRes: GuestSignalResult) => {
+    setSignalSummary({
+      correct: signalRes.roundsCorrect,
+      total: signalRes.roundsTotal,
+    });
+    try {
+      const completion = await completeStage(1, signalRes.accuracyPct);
+      soundController.play('exercise_complete');
+      void triggerSuccessHaptic();
+      setResult(completion);
+    } catch {
+      // error stored in progressStore
+    }
+  };
+
   if (result) {
+    const shownCorrect = signalSummary ? signalSummary.correct : correctCount;
+    const shownTotal = signalSummary ? signalSummary.total : rounds.length;
+
     return (
       <SafeAreaView style={styles.safeArea}>
         <ScrollView
@@ -92,8 +118,8 @@ export default function ExercisePlayerScreen() {
             <NoodleBadge size={100} />
             <AppText variant="pageHeading">Independent thinking, unlocked.</AppText>
             <AppText variant="body" tone="secondary">
-              You scored {result.score}% on {exerciseSet.title} ({correctCount}/
-              {rounds.length} sharp calls).
+              You scored {result.score}% on {exerciseSet.title} ({shownCorrect}/
+              {shownTotal} sharp calls).
             </AppText>
 
             <Surface tone="surface" style={styles.resultCard}>
@@ -157,6 +183,18 @@ export default function ExercisePlayerScreen() {
           </View>
         </ScrollView>
       </SafeAreaView>
+    );
+  }
+
+  if (stageNumber === 1) {
+    return (
+      <SignalGame
+        mode="stage"
+        onExit={() => router.back()}
+        onComplete={handleSignalComplete}
+        submitting={loading}
+        error={error}
+      />
     );
   }
 
