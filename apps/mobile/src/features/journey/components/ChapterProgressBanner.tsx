@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { Star } from 'lucide-react-native';
 
 import { AppText, ProgressBar } from '@/components';
 import { colors, layout, radius, spacing } from '@/theme';
@@ -7,16 +8,20 @@ import { colors, layout, radius, spacing } from '@/theme';
 interface ChapterProgressBannerProps {
   completedCount: number;
   totalCount: number;
+  earnedStars?: number;
+  maxStars?: number;
   subCopy?: string;
 }
 
 /**
- * Compact editorial chapter strip that communicates real stage progression
- * without dominating the initial viewport height.
+ * Responsive 2-tier Bauhaus editorial chapter card with zero-overflow badges
+ * and compact progress feedback.
  */
 export function ChapterProgressBanner({
   completedCount,
   totalCount,
+  earnedStars = 0,
+  maxStars = 0,
   subCopy,
 }: ChapterProgressBannerProps) {
   const safeTotal = Math.max(1, totalCount);
@@ -26,18 +31,43 @@ export function ChapterProgressBanner({
     <View style={styles.outer}>
       <View style={styles.card}>
         <View style={styles.topRow}>
-          <AppText variant="label" tone="cobalt" style={styles.eyebrow}>
-            CHAPTER 01 · THE AWAKENING
-          </AppText>
-          <AppText variant="caption" tone="primary" style={styles.countText}>
-            {completedCount} of {safeTotal} complete
-          </AppText>
+          <View style={styles.chapterPill}>
+            <AppText variant="label" tone="cobalt" style={styles.chapterPillText}>
+              CHAPTER 01
+            </AppText>
+          </View>
+
+          <View style={styles.metricsRow}>
+            {maxStars > 0 ? (
+              <View style={styles.starPill}>
+                <Star
+                  size={12}
+                  color="#B88414"
+                  fill={colors.brand.mustard}
+                  strokeWidth={2}
+                />
+                <AppText variant="caption" tone="primary" style={styles.tabular}>
+                  {earnedStars}/{maxStars}
+                </AppText>
+              </View>
+            ) : null}
+
+            <View style={styles.countPill}>
+              <AppText variant="caption" tone="primary" style={styles.tabular}>
+                {completedCount}/{safeTotal} stages
+              </AppText>
+            </View>
+          </View>
         </View>
 
-        <ProgressBar progress={progress} height={6} />
+        <AppText variant="cardHeading" tone="primary" style={styles.titleText}>
+          The Awakening
+        </AppText>
+
+        <ProgressBar progress={progress} height={7} />
 
         {subCopy ? (
-          <AppText variant="caption" tone="secondary">
+          <AppText variant="supporting" tone="secondary" style={styles.subCopy}>
             {subCopy}
           </AppText>
         ) : null}
@@ -67,10 +97,51 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  eyebrow: {
+  chapterPill: {
+    backgroundColor: colors.interactive.primarySubtle,
+    borderRadius: radius.full,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    flexShrink: 0,
+  },
+  chapterPillText: {
+    fontSize: 10,
+    lineHeight: 14,
     letterSpacing: 0.6,
   },
-  countText: {
+  metricsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 1,
+  },
+  starPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FBF2DB',
+    borderRadius: radius.full,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  countPill: {
+    backgroundColor: colors.background.primary,
+    borderRadius: radius.full,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  tabular: {
+    fontSize: 12,
+    lineHeight: 15,
     fontVariant: ['tabular-nums'],
+  },
+  titleText: {
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  subCopy: {
+    fontSize: 13,
+    lineHeight: 18,
+    flexShrink: 1,
   },
 });

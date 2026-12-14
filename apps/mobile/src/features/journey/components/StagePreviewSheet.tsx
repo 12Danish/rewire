@@ -14,7 +14,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Clock, Crown, Lock, Sparkles, X } from 'lucide-react-native';
+import { Clock, Crown, Lock, Sparkles, Star, X } from 'lucide-react-native';
 
 import { StageNode } from '@/api/client';
 import { AppText, Button } from '@/components';
@@ -202,10 +202,16 @@ export function StagePreviewSheet({
                   +{stage.xp_reward} XP
                 </AppText>
               </View>
-              {isCompleted && stage.best_score !== null ? (
+              {isCompleted ? (
                 <View style={[styles.chip, styles.scoreChip]}>
+                  <Star
+                    size={13}
+                    color="#B88414"
+                    fill={colors.brand.mustard}
+                    strokeWidth={2}
+                  />
                   <AppText variant="caption" tone="primary">
-                    Best {stage.best_score}%
+                    {stars}/3 Stars
                   </AppText>
                 </View>
               ) : null}

@@ -10,9 +10,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppText, Button, Surface, Wordmark } from '@/components';
+import { AppText, Button, StarRewardBurst, Surface, Wordmark } from '@/components';
 import { AnimatedNoodle } from '@/features/awakening/components/AnimatedNoodle';
 import { parseGuestSignalResult } from '@/features/games/signal/types';
+import { getStars } from '@/features/journey/stageMeta';
 import { triggerLightHaptic, triggerSuccessHaptic } from '@/lib/haptics';
 import { soundController } from '@/lib/soundController';
 import { useOnboardingStore } from '@/store/onboardingStore';
@@ -62,6 +63,7 @@ export default function FirstSparkScreen() {
   }
 
   const secondsText = `${(result.durationMs / 1000).toFixed(1)}s`;
+  const earnedStars = getStars(result.accuracyPct);
 
   const handleContinue = () => {
     soundController.play('button_tap');
@@ -86,8 +88,10 @@ export default function FirstSparkScreen() {
 
         <View style={styles.body}>
           <Animated.View style={[styles.noodleWrap, noodleAnimStyle]}>
-            <AnimatedNoodle size={172} pose="celebrate" includeCelebrate />
+            <AnimatedNoodle size={160} pose="celebrate" includeCelebrate />
           </Animated.View>
+
+          <StarRewardBurst stars={earnedStars} size={42} />
 
           <View style={styles.headlineWrap}>
             <AppText variant="pageHeading" style={styles.centerText}>
@@ -105,29 +109,29 @@ export default function FirstSparkScreen() {
           <Surface tone="surface" style={styles.metricsCard}>
             <View style={styles.metricsRow}>
               <View style={styles.metricCol}>
-                <AppText variant="sectionHeading" tone="cobalt">
-                  {result.accuracyPct}%
+                <AppText variant="sectionHeading" tone="cobalt" numberOfLines={1}>
+                  {earnedStars}/3
                 </AppText>
-                <AppText variant="caption" tone="muted">
+                <AppText variant="caption" tone="muted" numberOfLines={1}>
                   {result.roundsCorrect}/{result.roundsTotal} sharp
                 </AppText>
               </View>
               <View style={styles.divider} />
               <View style={styles.metricCol}>
-                <AppText variant="sectionHeading" tone="primary">
+                <AppText variant="sectionHeading" tone="primary" numberOfLines={1}>
                   {secondsText}
                 </AppText>
-                <AppText variant="caption" tone="muted">
+                <AppText variant="caption" tone="muted" numberOfLines={1}>
                   Time
                 </AppText>
               </View>
               <View style={styles.divider} />
               <View style={styles.metricCol}>
-                <AppText variant="sectionHeading" tone="success">
+                <AppText variant="sectionHeading" tone="success" numberOfLines={1}>
                   +{result.provisionalXp}
                 </AppText>
-                <AppText variant="caption" tone="muted">
-                  Provisional XP
+                <AppText variant="caption" tone="muted" numberOfLines={1}>
+                  XP earned
                 </AppText>
               </View>
             </View>
@@ -208,8 +212,10 @@ const styles = StyleSheet.create({
   },
   metricCol: {
     flex: 1,
+    minWidth: 0,
     alignItems: 'center',
     gap: 2,
+    paddingHorizontal: 4,
   },
   divider: {
     width: 1,

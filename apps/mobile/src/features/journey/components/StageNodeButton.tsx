@@ -17,7 +17,6 @@ import { AppText } from '@/components';
 import { colors, radius } from '@/theme';
 import { getStageMeta, getStars } from '../stageMeta';
 import { StageIcon } from './StageIcon';
-import { StageLabel } from './StageLabel';
 import { StageStars } from './StageStars';
 
 export const NODE_BUTTON_TOP_OFFSET = 36;
@@ -277,12 +276,6 @@ export function StageNodeButton({
           </Animated.View>
         </Pressable>
       </View>
-
-      <StageLabel
-        stageNumber={stage.stage_number}
-        shortTitle={meta.shortTitle}
-        status={stage.status}
-      />
     </Animated.View>
   );
 }

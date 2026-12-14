@@ -6,4 +6,4 @@ export { JourneyHeader } from './components/JourneyHeader';
 export { StagePreviewSheet } from './components/StagePreviewSheet';
 export { computeJourneyLayout } from './journeyLayout';
 export type { JourneyLayout, PositionedStageNode } from './journeyLayout';
-export { getStageMeta, getStars } from './stageMeta';
+export { formatStarLabel, getStageMeta, getStars } from './stageMeta';

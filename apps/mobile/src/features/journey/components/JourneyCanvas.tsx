@@ -19,6 +19,7 @@ import { JourneyBackground } from './JourneyBackground';
 import { JourneyMilestone } from './JourneyMilestone';
 import { JourneyPath } from './JourneyPath';
 import { NoodleCompanion } from './NoodleCompanion';
+import { StageLabel } from './StageLabel';
 import { StageNodeButton } from './StageNodeButton';
 
 export interface JourneyCelebration {
@@ -169,7 +170,7 @@ export function JourneyCanvas({
           }
         />
 
-        {/* Layers 6-7: Stage Medallions, Milestone, Integrated Stars & Compact Labels */}
+        {/* Layer 6: Tactile Stage Medallions & Stage 5 Summit */}
         {layout.nodes.map((node) => {
           const isJustCompleted =
             activeCelebration?.stageNumber === node.stage.stage_number;
@@ -203,6 +204,24 @@ export function JourneyCanvas({
               onPress={onStagePress}
               animateStars={isJustCompleted}
               animateUnlock={isJustUnlocked}
+            />
+          );
+        })}
+
+        {/* Layer 7: Compact Editorial Stage Labels (Positioned Off-Road) */}
+        {layout.nodes.map((node) => {
+          const meta = getStageMeta(
+            node.stage.stage_number,
+            node.stage.pillar,
+            node.stage.title
+          );
+          return (
+            <StageLabel
+              key={`label-${node.stage.stage_number}`}
+              stageNumber={node.stage.stage_number}
+              shortTitle={meta.shortTitle}
+              status={node.stage.status}
+              anchor={node.labelAnchor}
             />
           );
         })}

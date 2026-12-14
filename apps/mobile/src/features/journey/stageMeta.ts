@@ -58,12 +58,18 @@ export function getStageMeta(
 }
 
 /**
- * Exact star rating thresholds matching existing progression rules:
- * >= 90 -> 3 stars, >= 70 -> 2 stars, completed otherwise -> 1 star.
+ * Star rating thresholds:
+ * >= 75% -> 3 stars
+ * 31%..74% -> 2 stars
+ * <= 30% (completed) -> 1 star
  */
 export function getStars(bestScore: number | null): number {
   if (bestScore === null) return 0;
-  if (bestScore >= 90) return 3;
-  if (bestScore >= 70) return 2;
+  if (bestScore >= 75) return 3;
+  if (bestScore > 30) return 2;
   return 1;
+}
+
+export function formatStarLabel(stars: number): string {
+  return `${stars} ${stars === 1 ? 'star' : 'stars'}`;
 }

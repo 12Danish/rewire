@@ -10,6 +10,21 @@ export interface Point2D {
   y: number;
 }
 
+export type LabelPlacementMode =
+  | 'left'
+  | 'right'
+  | 'bottom'
+  | 'bottom-left'
+  | 'bottom-right';
+
+export interface LabelAnchor {
+  mode: LabelPlacementMode;
+  left: number;
+  top: number;
+  width: number;
+  align: 'left' | 'center' | 'right';
+}
+
 export interface PositionedStageNode {
   stage: StageNode;
   index: number;
@@ -19,6 +34,7 @@ export interface PositionedStageNode {
   isMilestone: boolean;
   noodleAnchor: Point2D;
   noodleSide: 'left' | 'right';
+  labelAnchor: LabelAnchor;
 }
 
 export interface RoadSegment {
@@ -42,7 +58,7 @@ export interface JourneyLayout {
 
 // Horizontal placement ratios carefully tuned against map-bg.png landmarks:
 // keeps Observatory (upper-left), Sun (upper-right), and Stairs/Arches (mid-lower-right) clear.
-const PRIMARY_X_RATIOS = [0.62, 0.42, 0.7, 0.3, 0.5] as const;
+const PRIMARY_X_RATIOS = [0.64, 0.38, 0.7, 0.3, 0.5] as const;
 const EXTRA_X_RATIOS = [0.68, 0.34, 0.52] as const;
 
 function getXRatio(index: number): number {
@@ -117,6 +133,99 @@ function buildCubicSegment(
   };
 }
 
+function computeLabelAnchor(params: {
+  cx: number;
+  cy: number;
+  radius: number;
+  xRatio: number;
+  isMilestone: boolean;
+  hasNoodle: boolean;
+  nextCx: number | null;
+  contentWidth: number;
+}): LabelAnchor {
+  const {
+    cx,
+    cy,
+    radius,
+    xRatio,
+    isMilestone,
+    hasNoodle,
+    nextCx,
+    contentWidth,
+  } = params;
+  const edgePad = 12;
+
+  if (isMilestone) {
+    const width = 152;
+    const left = Math.max(
+      edgePad,
+      Math.min(contentWidth - width - edgePad, cx - width / 2)
+    );
+    return {
+      mode: 'bottom',
+      left,
+      top: cy + radius + 12,
+      width,
+      align: 'center',
+    };
+  }
+
+  // Non-milestone node without Noodle: float label cleanly on open side off the road
+  if (!hasNoodle) {
+    const sideWidth = Math.min(144, Math.max(114, Math.floor(contentWidth * 0.37)));
+    if (xRatio >= 0.5) {
+      const rightEdge = cx - radius - 10;
+      const left = Math.max(edgePad, rightEdge - sideWidth);
+      return {
+        mode: 'left',
+        left,
+        top: cy - 21,
+        width: Math.max(96, rightEdge - left),
+        align: 'right',
+      };
+    }
+
+    const leftStart = cx + radius + 10;
+    const width = Math.min(sideWidth, contentWidth - edgePad - leftStart);
+    return {
+      mode: 'right',
+      left: leftStart,
+      top: cy - 21,
+      width: Math.max(96, width),
+      align: 'left',
+    };
+  }
+
+  // Active stage has Noodle on one side: offset label below away from outgoing road curve
+  const width = 136;
+  const roadGoesRight = nextCx !== null && nextCx >= cx;
+  if (roadGoesRight) {
+    const left = Math.max(
+      edgePad,
+      Math.min(contentWidth - width - edgePad, cx - width + 32)
+    );
+    return {
+      mode: 'bottom-left',
+      left,
+      top: cy + radius + 11,
+      width,
+      align: 'center',
+    };
+  }
+
+  const left = Math.max(
+    edgePad,
+    Math.min(contentWidth - width - edgePad, cx - 32)
+  );
+  return {
+    mode: 'bottom-right',
+    left,
+    top: cy + radius + 11,
+    width,
+    align: 'center',
+  };
+}
+
 export function computeJourneyLayout(
   stages: StageNode[],
   availableWidth: number
@@ -124,12 +233,16 @@ export function computeJourneyLayout(
   const contentWidth = Math.max(300, Math.min(availableWidth, 480));
   const bgHeight = Math.round(contentWidth / BG_ASPECT_RATIO);
 
-  const topPad = 84;
-  const rowGap = 156;
-  const milestoneExtraGap = 14;
-  const bottomPad = 136;
+  const topPad = 86;
+  const rowGap = 174;
+  const milestoneExtraGap = 16;
+  const bottomPad = 140;
 
-  const nodes: PositionedStageNode[] = stages.map((stage, index) => {
+  const currentIdx = stages.findIndex((s) => s.status === 'current');
+  const noodleNodeIndex =
+    currentIdx >= 0 ? currentIdx : Math.max(0, stages.length - 1);
+
+  const baseCoords = stages.map((stage, index) => {
     const isMilestone = index === stages.length - 1 && stages.length >= 2;
     const radius = isMilestone ? MILESTONE_RADIUS : NODE_RADIUS;
     const xRatio = getXRatio(index);
@@ -139,12 +252,28 @@ export function computeJourneyLayout(
     const cy = Math.round(
       topPad + index * rowGap + (isMilestone && index > 0 ? milestoneExtraGap : 0)
     );
+    return { stage, index, isMilestone, radius, xRatio, cx, cy };
+  });
 
-    // Place Noodle companion on the open side opposite the node
+  const nodes: PositionedStageNode[] = baseCoords.map((item, index) => {
+    const { stage, isMilestone, radius, xRatio, cx, cy } = item;
     const noodleSide: 'left' | 'right' = xRatio < 0.48 ? 'right' : 'left';
-    const offset = isMilestone ? 116 : 108;
+    const offset = isMilestone ? 114 : 108;
     const rawNoodleX = noodleSide === 'right' ? cx + offset : cx - offset;
     const noodleX = Math.max(54, Math.min(contentWidth - 54, rawNoodleX));
+    const nextCx =
+      index + 1 < baseCoords.length ? baseCoords[index + 1].cx : null;
+
+    const labelAnchor = computeLabelAnchor({
+      cx,
+      cy,
+      radius,
+      xRatio,
+      isMilestone,
+      hasNoodle: index === noodleNodeIndex,
+      nextCx,
+      contentWidth,
+    });
 
     return {
       stage,
@@ -155,6 +284,7 @@ export function computeJourneyLayout(
       isMilestone,
       noodleAnchor: { x: noodleX, y: cy - 6 },
       noodleSide,
+      labelAnchor,
     };
   });
 
@@ -171,7 +301,6 @@ export function computeJourneyLayout(
   if (nodes.length > 0) {
     fullPathD = `M ${nodes[0].cx.toFixed(1)} ${nodes[0].cy.toFixed(1)}`;
     for (const seg of segments) {
-      // Append only the C ... part cleanly after initial M
       const curvePart = seg.d.slice(seg.d.indexOf(' C '));
       fullPathD += curvePart;
     }

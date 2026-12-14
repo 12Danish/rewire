@@ -5,10 +5,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, Flame, X } from 'lucide-react-native';
 
 import { CompleteStageResponse } from '@/api/client';
-import { AppText, Button, ProgressBar, Surface, Wordmark } from '@/components';
+import { AppText, Button, ProgressBar, StarRewardBurst, Surface, Wordmark } from '@/components';
 import { EXERCISE_CATALOG } from '@/exercises/catalog';
 import { SignalGame } from '@/features/games/signal/SignalGame';
 import { GuestSignalResult } from '@/features/games/signal/types';
+import { formatStarLabel, getStars } from '@/features/journey/stageMeta';
 import { NoodleBadge } from '@/illustrations';
 import { triggerSuccessHaptic } from '@/lib/haptics';
 import { soundController } from '@/lib/soundController';
@@ -98,6 +99,7 @@ export default function ExercisePlayerScreen() {
   if (result) {
     const shownCorrect = signalSummary ? signalSummary.correct : correctCount;
     const shownTotal = signalSummary ? signalSummary.total : rounds.length;
+    const earnedStars = getStars(result.score);
 
     return (
       <SafeAreaView style={styles.safeArea}>
@@ -115,11 +117,14 @@ export default function ExercisePlayerScreen() {
           </View>
 
           <View style={styles.victoryBody}>
-            <NoodleBadge size={100} />
+            <View style={styles.victoryHero}>
+              <NoodleBadge size={96} />
+              <StarRewardBurst stars={earnedStars} size={42} />
+            </View>
             <AppText variant="pageHeading">Independent thinking, unlocked.</AppText>
             <AppText variant="body" tone="secondary">
-              You scored {result.score}% on {exerciseSet.title} ({shownCorrect}/
-              {shownTotal} sharp calls).
+              You earned {formatStarLabel(earnedStars)} on {exerciseSet.title} (
+              {shownCorrect}/{shownTotal} sharp calls).
             </AppText>
 
             <Surface tone="surface" style={styles.resultCard}>
@@ -478,6 +483,11 @@ const styles = StyleSheet.create({
   },
   victoryBody: {
     gap: spacing.base,
+  },
+  victoryHero: {
+    alignItems: 'center',
+    gap: spacing.base,
+    paddingVertical: spacing.xs,
   },
   resultCard: {
     marginTop: spacing.xs,

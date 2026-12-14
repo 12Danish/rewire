@@ -19,6 +19,8 @@ import { Sparkles, X } from 'lucide-react-native';
 import { AppText, Button } from '@/components';
 import { AnimatedNoodle } from '@/features/awakening/components/AnimatedNoodle';
 import { colors, layout, radius, spacing } from '@/theme';
+import { formatStarLabel, getStars } from '../stageMeta';
+import { StageStars } from './StageStars';
 
 interface GuestSaveSheetProps {
   visible: boolean;
@@ -50,11 +52,11 @@ export function GuestSaveSheet({
     } else {
       backdropOpacity.value = 0;
       sheetTranslateY.value = 320;
-      backdropOpacity.value = withTiming(1, { duration: 220 });
+      backdropOpacity.value = withTiming(1, { duration: 180 });
       sheetTranslateY.value = withSpring(0, {
-        damping: 19,
-        stiffness: 220,
-        mass: 0.85,
+        damping: 22,
+        stiffness: 280,
+        mass: 0.8,
       });
     }
   }, [visible, reducedMotion, backdropOpacity, sheetTranslateY, dragOffsetY]);
@@ -92,6 +94,8 @@ export function GuestSaveSheet({
   }));
 
   if (!visible) return null;
+
+  const earnedStars = getStars(accuracyPct);
 
   return (
     <Modal
@@ -138,6 +142,7 @@ export function GuestSaveSheet({
             <View style={styles.heroRow}>
               <AnimatedNoodle size={64} pose="celebrate" includeCelebrate />
               <View style={styles.heroTextCol}>
+                <StageStars stars={earnedStars} animateReveal />
                 <AppText variant="sectionHeading">
                   Save your progress & keep thinking
                 </AppText>
@@ -145,28 +150,37 @@ export function GuestSaveSheet({
             </View>
 
             <AppText variant="body" tone="secondary">
-              Verify your email once to bank your {xpEarned} XP ({accuracyPct}% on
-              Signal), set your baseline, and unlock Stage 2.
+              Verify your email once to bank your {xpEarned} XP (
+              {formatStarLabel(earnedStars)} on Signal), set your baseline, and
+              unlock Stage 2.
             </AppText>
 
             <View style={styles.ctaStack}>
               <Button label="Save progress & continue →" onPress={onContinue} />
-              <Button
-                label="I already have an account"
-                variant="ghost"
-                onPress={onContinue}
-              />
-              <Pressable
-                onPress={onDismiss}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Explore map first"
-                style={styles.dismissLink}
-              >
-                <AppText variant="caption" tone="muted">
-                  Explore map first
-                </AppText>
-              </Pressable>
+              <View style={styles.secondaryRow}>
+                <Pressable
+                  onPress={onContinue}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="I already have an account"
+                  style={styles.textAction}
+                >
+                  <AppText variant="button" tone="cobalt">
+                    I already have an account
+                  </AppText>
+                </Pressable>
+                <Pressable
+                  onPress={onDismiss}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Explore map first"
+                  style={styles.textAction}
+                >
+                  <AppText variant="caption" tone="muted">
+                    Explore map
+                  </AppText>
+                </Pressable>
+              </View>
             </View>
           </SafeAreaView>
         </Animated.View>
@@ -201,8 +215,8 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
   },
   sheetSafe: {
-    paddingBottom: spacing.lg,
-    gap: spacing.base,
+    paddingBottom: spacing.base,
+    gap: spacing.md,
   },
   dragHandle: {
     alignSelf: 'center',
@@ -244,13 +258,22 @@ const styles = StyleSheet.create({
   },
   heroTextCol: {
     flex: 1,
+    minWidth: 0,
+    alignItems: 'flex-start',
+    gap: 4,
   },
   ctaStack: {
-    gap: spacing.xs,
+    gap: spacing.sm,
     marginTop: spacing.xs,
   },
-  dismissLink: {
-    alignSelf: 'center',
+  secondaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.xs,
+    paddingTop: 2,
+  },
+  textAction: {
     paddingVertical: spacing.xs,
   },
 });

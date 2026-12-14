@@ -21,6 +21,7 @@ import {
   JourneyHeader,
   JourneyLayout,
   StagePreviewSheet,
+  getStars,
 } from '@/features/journey';
 import { NoodleBadge } from '@/illustrations';
 import { triggerLightHaptic, triggerSelectionHaptic } from '@/lib/haptics';
@@ -152,6 +153,11 @@ export default function JourneyMapScreen() {
   const isPro = Boolean(timeline?.is_lifetime_pro || user.is_lifetime_pro);
   const completedCount = timeline?.completed_stages_count ?? 0;
   const totalCount = stages.length || 5;
+  const earnedStarsTotal = stages.reduce(
+    (sum, s) => sum + (s.status === 'completed' ? getStars(s.best_score) : 0),
+    0
+  );
+  const maxStarsTotal = totalCount * 3;
 
   const handleStagePress = (stage: StageNode) => {
     soundController.play('button_tap');
@@ -212,6 +218,8 @@ export default function JourneyMapScreen() {
           <ChapterProgressBanner
             completedCount={completedCount}
             totalCount={totalCount}
+            earnedStars={earnedStarsTotal}
+            maxStars={maxStarsTotal}
             subCopy={
               isPro
                 ? 'Lifetime Pro · Unlimited daily challenges'

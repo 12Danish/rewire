@@ -15,6 +15,7 @@ import {
   JourneyCanvas,
   JourneyHeader,
   StagePreviewSheet,
+  getStars,
 } from '@/features/journey';
 import { triggerLightHaptic, triggerSelectionHaptic } from '@/lib/haptics';
 import { soundController } from '@/lib/soundController';
@@ -172,6 +173,8 @@ export default function GuestJourneyPreviewScreen() {
           <ChapterProgressBanner
             completedCount={1}
             totalCount={previewStages.length}
+            earnedStars={getStars(result.accuracyPct)}
+            maxStars={previewStages.length * 3}
             subCopy="Save your progress to unlock Stage 2 and keep your XP."
           />
 

@@ -16,7 +16,6 @@ import { StageNode } from '@/api/client';
 import { AppText } from '@/components';
 import { colors, radius } from '@/theme';
 import { getStageMeta, getStars } from '../stageMeta';
-import { StageLabel } from './StageLabel';
 import { NODE_BUTTON_TOP_OFFSET } from './StageNodeButton';
 import { StageStars } from './StageStars';
 
@@ -250,12 +249,6 @@ export function JourneyMilestone({
           </Animated.View>
         </Pressable>
       </View>
-
-      <StageLabel
-        stageNumber={stage.stage_number}
-        shortTitle={meta.shortTitle}
-        status={stage.status}
-      />
     </Animated.View>
   );
 }
