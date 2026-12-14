@@ -31,6 +31,8 @@ import { useOnboardingStore } from '@/store/onboardingStore';
 import { useProgressStore } from '@/store/progressStore';
 import { colors, layout, radius, spacing } from '@/theme';
 
+const EMPTY_STAGES: StageNode[] = [];
+
 export default function JourneyMapScreen() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
@@ -84,7 +86,7 @@ export default function JourneyMapScreen() {
     }, [userId, token, guestResultJson, guestResultSynced, syncPendingGuestResult, loadTimeline])
   );
 
-  const stages = timeline?.stages ?? [];
+  const stages = timeline?.stages ?? EMPTY_STAGES;
   const currentStage = stages.find((s) => s.status === 'current');
 
   // Auto-position returning users or run coordinated celebration scroll
@@ -194,8 +196,16 @@ export default function JourneyMapScreen() {
         style={styles.scrollHost}
         onLayout={(e) => {
           const { width, height } = e.nativeEvent.layout;
-          if (width > 0) setContainerWidth(width);
-          if (height > 0) setViewportHeight(height);
+          if (width > 0) {
+            setContainerWidth((prev) =>
+              Math.abs(prev - width) >= 1 ? width : prev
+            );
+          }
+          if (height > 0) {
+            setViewportHeight((prev) =>
+              Math.abs(prev - height) >= 1 ? height : prev
+            );
+          }
         }}
       >
         <ScrollView
@@ -257,7 +267,10 @@ export default function JourneyMapScreen() {
           ) : (
             <View
               onLayout={(e) => {
-                setCanvasOffsetY(e.nativeEvent.layout.y);
+                const nextY = e.nativeEvent.layout.y;
+                setCanvasOffsetY((prev) =>
+                  Math.abs(prev - nextY) >= 1 ? nextY : prev
+                );
               }}
             >
               <JourneyCanvas

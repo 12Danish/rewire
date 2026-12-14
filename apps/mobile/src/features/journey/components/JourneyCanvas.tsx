@@ -101,10 +101,18 @@ export function JourneyCanvas({
   const [activeCelebration, setActiveCelebration] =
     useState<JourneyCelebration | null>(null);
   const handledCelebrationRef = useRef<string | null>(null);
+  const lastLayoutSigRef = useRef<string | null>(null);
+  const onLayoutComputedRef = useRef(onLayoutComputed);
+  onLayoutComputedRef.current = onLayoutComputed;
 
   useEffect(() => {
-    onLayoutComputed?.(layout);
-  }, [layout, onLayoutComputed]);
+    const sig = `${layout.contentWidth}x${layout.canvasHeight}:${layout.nodes
+      .map((n) => `${n.stage.stage_number}:${n.stage.status}`)
+      .join(',')}`;
+    if (lastLayoutSigRef.current === sig) return;
+    lastLayoutSigRef.current = sig;
+    onLayoutComputedRef.current?.(layout);
+  }, [layout]);
 
   useEffect(() => {
     if (!celebration) return;
