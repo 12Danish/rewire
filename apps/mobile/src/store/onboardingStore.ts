@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 
-import { GuestSyncResponse, syncGuestSignalApi } from '@/api/client';
+import { GuestSyncResponse, syncGuestCircuitApi } from '@/api/client';
 import { parseGuestCircuitResult } from '@/games/circuit/types';
 
 export const ONBOARDING_STORAGE_KEYS = {
@@ -154,16 +154,13 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
 
     inFlightGuestSync = (async () => {
       try {
-        // Temporary compatible bridge until Milestone C switches sync-guest to full Circuit replay validation
-        const equivalentCorrect =
-          parsed.earnedStars === 3 ? 7 : parsed.earnedStars === 2 ? 4 : 2;
-        const res = await syncGuestSignalApi(token, {
+        const res = await syncGuestCircuitApi(token, {
           attempt_id: parsed.attemptId,
-          exercise_id: 'signal',
-          exercise_version: parsed.puzzleVersion ?? 1,
-          rounds_total: 7,
-          rounds_correct: equivalentCorrect,
-          duration_ms: Math.max(2000, Math.min(600000, parsed.elapsedMs)),
+          game_type: 'circuit',
+          puzzle_id: parsed.puzzleId,
+          puzzle_version: parsed.puzzleVersion ?? 1,
+          moves: parsed.moves,
+          elapsed_ms: Math.max(500, Math.min(3600000, parsed.elapsedMs)),
         });
         await get().markGuestResultSynced();
         return res;

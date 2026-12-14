@@ -123,7 +123,16 @@ export default function ExercisePlayerScreen() {
     try {
       const completion = await completeStage(
         1,
-        circuitRes.outcome.normalizedScore
+        circuitRes.outcome.normalizedScore,
+        {
+          idempotencyKey: circuitRes.sessionId,
+          circuit: {
+            puzzle_id: circuitRes.puzzleId,
+            puzzle_version: circuitRes.puzzleVersion,
+            moves: circuitRes.moves,
+            elapsed_ms: Math.max(500, circuitRes.elapsedMs),
+          },
+        }
       );
       setResult(completion);
     } catch {

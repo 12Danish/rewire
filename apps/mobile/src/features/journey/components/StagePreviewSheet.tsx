@@ -235,7 +235,7 @@ export function StagePreviewSheet({
               isCompleted ? (
                 <View style={styles.ctaGroup}>
                   <AppText variant="supporting" tone="secondary">
-                    You earned {stars}/3 stars on Signal. Replay anytime to aim
+                    You earned {stars}/3 stars on circuit. Replay anytime to aim
                     for 3 stars, or save your progress to continue.
                   </AppText>
                   <Button

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import {
+  CircuitSubmissionPayload,
   CompleteStageResponse,
   DiagnosticProfileResponse,
   DiagnosticSubmitPayload,
@@ -38,7 +39,11 @@ interface ProgressState {
   loadStats: () => Promise<void>;
   completeStage: (
     stageNumber: number,
-    score: number
+    score: number,
+    options?: {
+      idempotencyKey?: string;
+      circuit?: CircuitSubmissionPayload;
+    }
   ) => Promise<CompleteStageResponse>;
   ackAchievements: (achievementIds: string[]) => Promise<void>;
   consumeCelebration: () => void;
@@ -133,18 +138,19 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
     return statsInFlight;
   },
 
-  completeStage: async (stageNumber, score) => {
+  completeStage: async (stageNumber, score, options) => {
     const token = useAuthStore.getState().token;
     if (!token) throw new Error('Not authenticated');
 
-    const idempotencyKey = generateUuidV4();
+    const idempotencyKey = options?.idempotencyKey ?? generateUuidV4();
     set({ loading: true, error: null });
     try {
       const result = await completeStageApi(
         token,
         stageNumber,
         score,
-        idempotencyKey
+        idempotencyKey,
+        options?.circuit
       );
       useAuthStore.getState().syncUserMetrics({
         clarityPoints: result.total_clarity_points,

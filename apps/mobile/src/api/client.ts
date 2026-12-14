@@ -247,13 +247,25 @@ export interface StatsResponse {
   achievements: AchievementItem[];
 }
 
+export interface CircuitMovePayload {
+  row: number;
+  col: number;
+}
+
+export interface CircuitSubmissionPayload {
+  puzzle_id: string;
+  puzzle_version: number;
+  moves: readonly CircuitMovePayload[];
+  elapsed_ms: number;
+}
+
 export interface GuestSyncPayload {
   attempt_id: string;
-  exercise_id: 'signal';
-  exercise_version: number;
-  rounds_total: number;
-  rounds_correct: number;
-  duration_ms: number;
+  game_type: 'circuit';
+  puzzle_id: string;
+  puzzle_version: number;
+  moves: readonly CircuitMovePayload[];
+  elapsed_ms: number;
 }
 
 export interface GuestSyncResponse {
@@ -384,7 +396,8 @@ export function completeStageApi(
   token: string,
   stageNumber: number,
   score: number,
-  idempotencyKey?: string
+  idempotencyKey?: string,
+  circuit?: CircuitSubmissionPayload
 ): Promise<CompleteStageResponse> {
   return apiFetch<CompleteStageResponse>(
     `/progress/stages/${stageNumber}/complete`,
@@ -394,6 +407,7 @@ export function completeStageApi(
         score,
         idempotency_key: idempotencyKey ?? null,
         tz: getDeviceTimezone(),
+        ...(circuit ? { circuit } : {}),
       }),
     },
     token
@@ -461,7 +475,7 @@ export function ackAchievementsApi(
   );
 }
 
-export function syncGuestSignalApi(
+export function syncGuestCircuitApi(
   token: string,
   payload: GuestSyncPayload
 ): Promise<GuestSyncResponse> {

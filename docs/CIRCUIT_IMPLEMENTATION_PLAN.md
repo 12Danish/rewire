@@ -217,3 +217,21 @@ To ship cleanly with verifiable checkpoints:
 - **Milestone A (Phases 1 + 2)**: Cleanup `:Zone.Identifier` files, build shared audio/haptics/session core + pure TypeScript `circuit.` engine + solver-verified `circuit_001` puzzle + engine unit tests.
 - **Milestone B (Phases 3 + 4 + 5)**: Full tactile `circuit.` board, single-clock live electrical pulses, bulb ignition, reusable `ConfettiShower` + liquid-fill `AnimatedRewardStar` + `StageCompletionCelebration`, and deletion of all redundant `Signal` / `StarRewardBurst` code.
 - **Milestone C (Phases 6 + 7)**: FastAPI authoritative move-sequence validation, guest offline sync, Journey Map `"circuit."` update, backend integration tests, and 4-state `360×800` visual screenshot inspection.
+
+---
+
+## 8. Final Implementation & Verification Record
+
+### Implemented Deliverables
+- **Pure TypeScript Circuit Engine & Curated Puzzle**: `apps/mobile/src/games/circuit/engine/` (`types`, `directions`, `rotateTile`, `connectivity`, `scoring`, `validatePuzzle`) + `puzzles/stageOnePuzzle.ts` (`circuit_001` v1, 8-tap minimum verified across all 269,158 states).
+- **Reusable Game Infrastructure**: `apps/mobile/src/games/core/` (`gameSession`, `useGameSession`), `apps/mobile/src/games/shared/feedback/` (`gameAudio`, `gameHaptics`), and `apps/mobile/src/games/shared/components/` (`GameHeader`, `GameHUD`, `ConfettiShower`, `AnimatedRewardStar`, `StageCompletionCelebration`).
+- **Tactile Circuit UI & Single-Clock Flow**: `CircuitBoard`, `CircuitTile`, `CircuitWire`, `PowerSource`, `DestinationBulb`, `CircuitTutorial`, `useCircuitGame`, `CircuitGameScreen`, and `app/welcome/circuit.tsx`.
+- **Authoritative FastAPI Validation & Legacy Migration**: `apps/api/app/services/circuit_validator.py`, updated `/progress/stages/{stage_number}/complete` and `/progress/sync-guest`, updated Stage 1 metadata (`circuit_001` with 6D weights), and atomic FK-safe `signal_001 -> circuit_001` migration in `seed_reference_tables`.
+- **Redundant Code Removed**: Deleted `apps/mobile/src/features/games/signal/*`, `apps/mobile/app/welcome/signal.tsx`, `apps/mobile/src/components/StarRewardBurst.tsx`, Stage 1 dummy rounds in `apps/mobile/src/exercises/catalog.ts`, and all 6 `:Zone.Identifier` sound sidecar files.
+
+### Verified Test & Visual QA Results
+- **TypeScript (`tsc --noEmit`)**: Passed with `0` errors.
+- **TypeScript Engine & Session Unit Tests**: `PASS CircuitEngine (8/8)` and `PASS GameSession (3/3)`.
+- **Backend Unit & Live PostgreSQL Integration Tests**: `Ran 14 tests in 1.128s — OK` (`test_circuit_game.py` + `test_cognitive_progression.py`).
+- **Headless Chromium `360×800` Visual QA**: Verified all 4 states (`scrollWidth = 360`, zero overflow) — initial board with `(0,0)->(0,1)` flow and `"Tap to rotate"` cue, partially energized network mid-solve, fully lit golden bulb during `1050ms` hold, and `StageCompletionCelebration` with 3 large liquid-filled mustard stars, celebrating Noodle, `+120 XP`, `8 Moves`, `Continue →`, and `Return to map`.
+- **Missing Audio Assets**: None — all 6 required Circuit MP3 files and reused existing assets are present and preloaded.

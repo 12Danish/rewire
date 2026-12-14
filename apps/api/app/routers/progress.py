@@ -36,6 +36,10 @@ from app.services.achievements import (
     evaluate_achievements,
     sync_user_achievements,
 )
+from app.services.circuit_validator import (
+    CircuitValidationError,
+    validate_and_score_circuit,
+)
 from app.services.cognitive_catalog import (
     ACHIEVEMENT_SEED,
     COGNITIVE_DIMENSIONS,
@@ -233,14 +237,43 @@ async def complete_stage(
             detail="Unlock Lifetime Pro to access Stages 4 and beyond.",
         )
 
-    outcome = await record_stage_completion(
-        db=db,
-        user=current_user,
-        stage_number=stage_number,
-        score=payload.score,
-        idempotency_key=payload.idempotency_key,
-        tz_name=payload.tz,
-    )
+    effective_score = payload.score
+    if payload.circuit is not None:
+        if stage_number != 1:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Circuit submission is only valid for Stage 1.",
+            )
+        try:
+            validated = validate_and_score_circuit(
+                puzzle_id=payload.circuit.puzzle_id,
+                puzzle_version=payload.circuit.puzzle_version,
+                moves=[(m.row, m.col) for m in payload.circuit.moves],
+                elapsed_ms=payload.circuit.elapsed_ms,
+            )
+        except CircuitValidationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": exc.code, "message": exc.message},
+            ) from exc
+        effective_score = validated.normalized_score
+
+    try:
+        outcome = await record_stage_completion(
+            db=db,
+            user=current_user,
+            stage_number=stage_number,
+            score=effective_score,
+            idempotency_key=payload.idempotency_key,
+            tz_name=payload.tz,
+        )
+    except ValueError as exc:
+        if str(exc) == "idempotency_conflict":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Idempotency key was already used for a different attempt.",
+            ) from exc
+        raise
 
     return CompleteStageResponse(
         stage_number=outcome.stage_number,
@@ -276,34 +309,23 @@ async def complete_stage(
 
 
 @router.post("/sync-guest", response_model=GuestSyncResponse)
-async def sync_guest_signal(
+async def sync_guest_circuit(
     payload: GuestSyncPayload,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> GuestSyncResponse:
-    if payload.rounds_correct > payload.rounds_total:
+    try:
+        validated = validate_and_score_circuit(
+            puzzle_id=payload.puzzle_id,
+            puzzle_version=payload.puzzle_version,
+            moves=[(m.row, m.col) for m in payload.moves],
+            elapsed_ms=payload.elapsed_ms,
+        )
+    except CircuitValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="rounds_correct cannot exceed rounds_total",
-        )
-
-    if payload.duration_ms < payload.rounds_total * 250:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="duration_ms is implausibly short for completed rounds",
-        )
-
-    if payload.rounds_correct <= 0:
-        return GuestSyncResponse(
-            synced=True,
-            applied=False,
-            reason="not_passed",
-            stage_number=1,
-            score=0,
-            points_awarded=0,
-            total_clarity_points=current_user.clarity_points,
-            streak_days=current_user.streak_days,
-        )
+            detail={"code": exc.code, "message": exc.message},
+        ) from exc
 
     existing_res = await db.execute(
         select(StageAttempt.id)
@@ -325,12 +347,11 @@ async def sync_guest_signal(
             streak_days=current_user.streak_days,
         )
 
-    score = round((payload.rounds_correct / payload.rounds_total) * 100)
     outcome = await record_stage_completion(
         db=db,
         user=current_user,
         stage_number=1,
-        score=score,
+        score=validated.normalized_score,
         idempotency_key=f"guest-{payload.attempt_id}",
     )
 

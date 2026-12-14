@@ -37,10 +37,23 @@ class TimelineResponse(BaseModel):
     stages: list[StageNode]
 
 
+class CircuitMoveIn(BaseModel):
+    row: int = Field(ge=0, le=10)
+    col: int = Field(ge=0, le=10)
+
+
+class CircuitSubmissionIn(BaseModel):
+    puzzle_id: str = Field(..., min_length=1, max_length=64)
+    puzzle_version: int = Field(default=1, ge=1, le=20)
+    moves: list[CircuitMoveIn] = Field(..., min_length=1, max_length=500)
+    elapsed_ms: int = Field(ge=0, le=3_600_000)
+
+
 class CompleteStagePayload(BaseModel):
     score: int = Field(default=85, ge=0, le=100)
     idempotency_key: str | None = Field(default=None, max_length=128)
     tz: str | None = Field(default=None, max_length=64)
+    circuit: CircuitSubmissionIn | None = None
 
 
 class SkillContributionOut(BaseModel):
@@ -155,11 +168,11 @@ class AckAchievementsPayload(BaseModel):
 
 class GuestSyncPayload(BaseModel):
     attempt_id: uuid.UUID
-    exercise_id: Literal["signal"] = "signal"
-    exercise_version: int = Field(default=1, ge=1, le=10)
-    rounds_total: int = Field(ge=6, le=8)
-    rounds_correct: int = Field(ge=0, le=8)
-    duration_ms: int = Field(ge=1500, le=600000)
+    game_type: Literal["circuit"] = "circuit"
+    puzzle_id: str = Field(default="circuit_001", min_length=1, max_length=64)
+    puzzle_version: int = Field(default=1, ge=1, le=20)
+    moves: list[CircuitMoveIn] = Field(..., min_length=1, max_length=500)
+    elapsed_ms: int = Field(ge=0, le=3_600_000)
 
 
 class GuestSyncResponse(BaseModel):

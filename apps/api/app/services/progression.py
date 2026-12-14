@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import uuid
 
-from sqlalchemy import desc, select
+from sqlalchemy import delete, desc, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +28,7 @@ from app.services.cognitive_catalog import (
     EXERCISE_BY_STAGE,
     EXERCISE_METADATA_SEED,
     ExerciseMetaSpec,
+    LEGACY_EXERCISE_ID_ALIASES,
     SCORING_VERSION,
 )
 from app.services.scoring import (
@@ -43,9 +44,9 @@ from app.services.streaks import compute_streaks, resolve_timezone
 STAGE_CATALOG = [
     {
         "stage_number": 1,
-        "exercise_id": "signal_001",
-        "title": "Signal: Stroop Interference",
-        "subtitle": "Resist autopilot: identify the ink colour, not the word.",
+        "exercise_id": "circuit_001",
+        "title": "circuit.",
+        "subtitle": "Every connection counts. Rotate tiles to power the bulb.",
         "pillar": "focus",
         "duration_label": "1 min",
         "xp_reward": 120,
@@ -102,6 +103,26 @@ async def seed_reference_tables(db: AsyncSession, force: bool = False) -> None:
         return
 
     now = datetime.now(timezone.utc)
+
+    # Atomically migrate any legacy exercise_id (e.g., signal_001 -> circuit_001)
+    # while respecting the FK from user_exercise_best and cognitive_point_ledger.
+    parked_legacy: list[tuple[str, str]] = []
+    for offset, (legacy_id, canonical_id) in enumerate(
+        LEGACY_EXERCISE_ID_ALIASES.items(), start=1
+    ):
+        legacy_row = (
+            await db.execute(
+                select(ExerciseMetadata).where(
+                    ExerciseMetadata.exercise_id == legacy_id
+                )
+            )
+        ).scalar_one_or_none()
+        if legacy_row is not None:
+            legacy_row.stage_number = -offset
+            parked_legacy.append((legacy_id, canonical_id))
+    if parked_legacy:
+        await db.flush()
+
     for spec in EXERCISE_METADATA_SEED:
         stmt = (
             pg_insert(ExerciseMetadata)
@@ -133,6 +154,26 @@ async def seed_reference_tables(db: AsyncSession, force: bool = False) -> None:
             )
         )
         await db.execute(stmt)
+
+    for legacy_id, canonical_id in parked_legacy:
+        await db.execute(
+            update(UserExerciseBest)
+            .where(UserExerciseBest.exercise_id == legacy_id)
+            .values(exercise_id=canonical_id)
+        )
+        await db.execute(
+            update(CognitivePointLedger)
+            .where(CognitivePointLedger.exercise_id == legacy_id)
+            .values(exercise_id=canonical_id)
+        )
+        await db.execute(
+            update(StageAttempt)
+            .where(StageAttempt.exercise_id == legacy_id)
+            .values(exercise_id=canonical_id)
+        )
+        await db.execute(
+            delete(ExerciseMetadata).where(ExerciseMetadata.exercise_id == legacy_id)
+        )
 
     for ach in ACHIEVEMENT_SEED:
         stmt = (
@@ -502,6 +543,8 @@ async def record_stage_completion(
         )
         dup_attempt = dup_res.scalar_one_or_none()
         if dup_attempt is not None:
+            if dup_attempt.stage_number != stage_number or dup_attempt.score != score:
+                raise ValueError("idempotency_conflict")
             best_res = await db.execute(
                 select(UserExerciseBest).where(UserExerciseBest.user_id == user.id)
             )
@@ -575,10 +618,12 @@ async def record_stage_completion(
     best_ex_res = await db.execute(
         select(UserExerciseBest).where(
             UserExerciseBest.user_id == user.id,
-            UserExerciseBest.exercise_id == ex_meta.exercise_id,
+            UserExerciseBest.stage_number == stage_number,
         )
     )
     best_ex = best_ex_res.scalar_one_or_none()
+    if best_ex is not None and best_ex.exercise_id != ex_meta.exercise_id:
+        best_ex.exercise_id = ex_meta.exercise_id
     prev_best_tp = best_ex.best_training_points if best_ex is not None else 0.0
 
     delta_tp_total, delta_tp_dims = compute_incremental_delta(
@@ -778,6 +823,12 @@ async def backfill_existing_users(db: AsyncSession) -> dict[str, int]:
             select(UserExerciseBest).where(UserExerciseBest.user_id == user.id)
         )
         for row in existing_best_res.scalars().all():
+            stage_meta_for_row = EXERCISE_BY_STAGE.get(row.stage_number)
+            if (
+                stage_meta_for_row is not None
+                and row.exercise_id != stage_meta_for_row.exercise_id
+            ):
+                row.exercise_id = stage_meta_for_row.exercise_id
             best_rows_map[row.exercise_id] = row
             best_so_far_tp[row.exercise_id] = row.best_training_points
 

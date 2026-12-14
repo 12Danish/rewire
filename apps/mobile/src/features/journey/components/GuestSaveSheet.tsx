@@ -151,7 +151,7 @@ export function GuestSaveSheet({
 
             <AppText variant="body" tone="secondary">
               Verify your email once to bank your {xpEarned} XP (
-              {formatStarLabel(earnedStars)} on Signal), set your baseline, and
+              {formatStarLabel(earnedStars)} on circuit.), set your baseline, and
               unlock Stage 2.
             </AppText>
 

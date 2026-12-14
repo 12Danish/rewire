@@ -8,9 +8,9 @@ export interface StageDisplayMeta {
 
 const STAGE_META_MAP: Record<number, StageDisplayMeta> = {
   1: {
-    shortTitle: 'Signal.',
-    pillarLabel: 'Focus & Signal',
-    noodleLine: 'Your move!',
+    shortTitle: 'circuit.',
+    pillarLabel: 'Spatial Reasoning',
+    noodleLine: 'Make the connection!',
   },
   2: {
     shortTitle: 'Deduction.',

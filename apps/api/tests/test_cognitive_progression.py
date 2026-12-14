@@ -5,7 +5,7 @@ import uuid
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import delete, select
 
-from app.core.database import AsyncSessionLocal
+from app.core.database import AsyncSessionLocal, engine
 from app.core.security import create_access_token
 from app.main import app
 from app.models.tables import (
@@ -330,12 +330,12 @@ class StreakAndSnapshotUnitTests(unittest.TestCase):
         prev_prof, _ = compute_as_of_profile(attempts, cutoff, EXERCISE_BY_ID)
         curr_prof, _ = compute_as_of_profile(attempts, t_next, EXERCISE_BY_ID)
 
-        # Before Stages 4 & 5, critical_thinking had only 2 exercises (50.0), without leaking Stages 4 & 5
-        self.assertEqual(prev_prof.dimensions["critical_thinking"].exercise_count, 2)
+        # Before Stages 4 & 5, critical_thinking had only Stage 3 (1 exercise -> 40.0), without leaking Stages 4 & 5
+        self.assertEqual(prev_prof.dimensions["critical_thinking"].exercise_count, 1)
         self.assertTrue(prev_prof.dimensions["critical_thinking"].assessed)
-        self.assertAlmostEqual(prev_prof.dimensions["critical_thinking"].score or 0.0, 50.0, places=1)
-        # By t_next (Stages 1, 3, 4, 5), critical_thinking reaches 4 exercises and higher score (79.7)
-        self.assertEqual(curr_prof.dimensions["critical_thinking"].exercise_count, 4)
+        self.assertAlmostEqual(prev_prof.dimensions["critical_thinking"].score or 0.0, 40.0, places=1)
+        # By t_next (Stages 1, 3, 4, 5), critical_thinking reaches 3 exercises and higher score (78.2)
+        self.assertEqual(curr_prof.dimensions["critical_thinking"].exercise_count, 3)
         self.assertTrue(curr_prof.dimensions["critical_thinking"].assessed)
         self.assertGreater(curr_prof.dimensions["critical_thinking"].score or 0.0, 75.0)
         self.assertLess(curr_prof.dimensions["critical_thinking"].score or 0.0, 100.0)
@@ -384,6 +384,7 @@ class DatabaseProgressionIntegrationTests(unittest.IsolatedAsyncioTestCase):
         async with AsyncSessionLocal() as db:
             await db.execute(delete(User).where(User.id == self.user_id))
             await db.commit()
+        await engine.dispose()
 
     async def test_full_completion_replay_idempotency_baseline_and_stats_endpoint(self):
         token = create_access_token(self.user_id, self.test_email)

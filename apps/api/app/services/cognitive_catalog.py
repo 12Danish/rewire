@@ -122,22 +122,22 @@ def validate_exercise_metadata(spec: ExerciseMetaSpec) -> None:
 
 
 EXERCISE_METADATA_SEED: tuple[ExerciseMetaSpec, ...] = (
-    # Stage 1: Signal (7-round Stroop color-word & arrow-word inhibitory control)
+    # Stage 1: circuit. (4x4 spatial mental rotation & goal-directed path planning)
     ExerciseMetaSpec(
-        exercise_id="signal_001",
+        exercise_id="circuit_001",
         chapter_id="chapter_01",
         stage_number=1,
-        title="Signal: Stroop Interference",
+        title="circuit.",
         difficulty="beginner",
         max_stars=3,
         base_cognitive_points=100,
         cognitive_weights={
-            "logical_reasoning": 0.00,
-            "problem_solving": 0.00,
-            "focus_attention": 0.65,
+            "logical_reasoning": 0.25,
+            "problem_solving": 0.35,
+            "focus_attention": 0.10,
             "working_memory": 0.20,
-            "critical_thinking": 0.15,
-            "creative_thinking": 0.00,
+            "critical_thinking": 0.00,
+            "creative_thinking": 0.10,
         },
         metadata_version=1,
         scoring_version=SCORING_VERSION,
@@ -230,9 +230,15 @@ for _spec in EXERCISE_METADATA_SEED:
 EXERCISE_BY_STAGE: dict[int, ExerciseMetaSpec] = {
     s.stage_number: s for s in EXERCISE_METADATA_SEED
 }
+LEGACY_EXERCISE_ID_ALIASES: dict[str, str] = {
+    "signal_001": "circuit_001",
+}
 EXERCISE_BY_ID: dict[str, ExerciseMetaSpec] = {
     s.exercise_id: s for s in EXERCISE_METADATA_SEED
 }
+for _legacy_id, _canonical_id in LEGACY_EXERCISE_ID_ALIASES.items():
+    if _canonical_id in EXERCISE_BY_ID:
+        EXERCISE_BY_ID[_legacy_id] = EXERCISE_BY_ID[_canonical_id]
 
 
 @dataclass(frozen=True)
