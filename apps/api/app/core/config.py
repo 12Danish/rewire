@@ -21,7 +21,15 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 43200  # 30 days
     magic_code_expire_minutes: int = 10
 
-    # Transactional Email (Resend free tier: 3,000 emails/month)
+    # Transactional Email
+    # Option A (Free, sends to ANY email address — up to 500/day with Gmail App Password):
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_use_tls: bool = True
+
+    # Option B (Resend free tier — requires verified domain for other recipients)
     resend_api_key: str = ""
     email_from: str = "rewire. <onboarding@resend.dev>"
 

@@ -320,27 +320,31 @@ export async function apiFetch<T>(
   }
 
   if (!response.ok) {
-    if (response.status === 502 || response.status === 503 || response.status === 504) {
-      const err = new Error(
-        `Cannot reach rewire. API (${response.status}). Restart FastAPI & the API tunnel, then try again.`
-      ) as Error & { status?: number };
-      err.status = response.status;
-      throw err;
-    }
-
     let message = response.statusText || `Request failed (${response.status})`;
+    let hasJsonDetail = false;
     try {
       const data = await response.json();
       if (typeof data?.detail === 'string') {
         message = data.detail;
+        hasJsonDetail = true;
       } else if (typeof data?.detail?.message === 'string') {
         message = data.detail.message;
+        hasJsonDetail = true;
       } else if (Array.isArray(data?.detail) && data.detail[0]?.msg) {
         message = data.detail[0].msg;
+        hasJsonDetail = true;
       }
     } catch {
-      // keep default message
+      // non-JSON gateway response (e.g., tunnel HTML 502 page)
     }
+
+    if (
+      !hasJsonDetail &&
+      (response.status === 502 || response.status === 503 || response.status === 504)
+    ) {
+      message = `Cannot reach rewire. API (${response.status}). Restart FastAPI & the API tunnel, then try again.`;
+    }
+
     const err = new Error(message) as Error & { status?: number };
     err.status = response.status;
     throw err;

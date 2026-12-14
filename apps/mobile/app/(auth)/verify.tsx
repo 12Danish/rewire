@@ -120,7 +120,7 @@ export default function VerifyCodeScreen() {
               <Surface tone="stone" style={styles.devBanner}>
                 <View style={styles.flex}>
                   <AppText variant="label" tone="secondary">
-                    DEV MODE (NO RESEND KEY SET)
+                    INSTANT VERIFICATION CODE
                   </AppText>
                   <AppText variant="cardHeading" tone="cobalt">
                     Code: {devCode}
