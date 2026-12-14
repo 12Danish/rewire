@@ -45,7 +45,10 @@ interface ProgressState {
   resetProgress: () => void;
 }
 
-export const useProgressStore = create<ProgressState>((set) => ({
+let timelineInFlight: Promise<void> | null = null;
+let statsInFlight: Promise<void> | null = null;
+
+export const useProgressStore = create<ProgressState>((set, get) => ({
   diagnostic: null,
   timeline: null,
   stats: null,
@@ -76,39 +79,58 @@ export const useProgressStore = create<ProgressState>((set) => ({
   loadTimeline: async () => {
     const token = useAuthStore.getState().token;
     if (!token) return;
+    if (timelineInFlight) return timelineInFlight;
 
-    set({ loading: true, error: null });
-    try {
-      const timeline = await fetchTimelineApi(token);
-      useAuthStore.getState().syncUserMetrics({
-        clarityPoints: timeline.clarity_points,
-        streakDays: timeline.streak_days,
-      });
-      set({ timeline, loading: false });
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Failed to load timeline';
-      set({ loading: false, error: message });
+    if (get().timeline === null) {
+      set({ loading: true, error: null });
+    } else {
+      set({ error: null });
     }
+
+    timelineInFlight = (async () => {
+      try {
+        const timeline = await fetchTimelineApi(token);
+        useAuthStore.getState().syncUserMetrics({
+          clarityPoints: timeline.clarity_points,
+          streakDays: timeline.streak_days,
+        });
+        set({ timeline, loading: false });
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Failed to load timeline';
+        set({ loading: false, error: message });
+      } finally {
+        timelineInFlight = null;
+      }
+    })();
+
+    return timelineInFlight;
   },
 
   loadStats: async () => {
     const token = useAuthStore.getState().token;
     if (!token) return;
+    if (statsInFlight) return statsInFlight;
 
     set({ statsError: null });
-    try {
-      const stats = await fetchStatsApi(token);
-      useAuthStore.getState().syncUserMetrics({
-        clarityPoints: stats.total_xp,
-        streakDays: stats.current_streak,
-      });
-      set({ stats, statsError: null });
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Failed to load cognitive stats';
-      set({ statsError: message });
-    }
+    statsInFlight = (async () => {
+      try {
+        const stats = await fetchStatsApi(token);
+        useAuthStore.getState().syncUserMetrics({
+          clarityPoints: stats.total_xp,
+          streakDays: stats.current_streak,
+        });
+        set({ stats, statsError: null });
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Failed to load cognitive stats';
+        set({ statsError: message });
+      } finally {
+        statsInFlight = null;
+      }
+    })();
+
+    return statsInFlight;
   },
 
   completeStage: async (stageNumber, score) => {

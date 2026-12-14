@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -51,18 +51,14 @@ export default function StatsScreen() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [retrying, setRetrying] = useState(false);
 
-  useEffect(() => {
-    if (user && !stats) {
-      void loadStats();
-    }
-  }, [user, stats, loadStats]);
+  const userId = user?.id ?? null;
 
   useFocusEffect(
     useCallback(() => {
-      if (user) {
+      if (userId) {
         void loadStats();
       }
-    }, [user, loadStats]),
+    }, [userId, loadStats]),
   );
 
   if (!user) {

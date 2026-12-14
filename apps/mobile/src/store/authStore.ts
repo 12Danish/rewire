@@ -159,29 +159,35 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   syncUserMetrics: ({ clarityPoints, streakDays }) => {
     const current = get().user;
     if (!current) return;
+    const nextClarity =
+      clarityPoints !== undefined ? clarityPoints : current.clarity_points;
+    const nextStreak =
+      streakDays !== undefined ? streakDays : current.streak_days;
+    if (
+      nextClarity === current.clarity_points &&
+      nextStreak === current.streak_days
+    ) {
+      return;
+    }
     set({
       user: {
         ...current,
-        clarity_points:
-          clarityPoints !== undefined ? clarityPoints : current.clarity_points,
-        streak_days:
-          streakDays !== undefined ? streakDays : current.streak_days,
+        clarity_points: nextClarity,
+        streak_days: nextStreak,
       },
     });
   },
 
   markDiagnosticCompleted: () => {
     const current = get().user;
-    if (current) {
-      set({ user: { ...current, has_completed_diagnostic: true } });
-    }
+    if (!current || current.has_completed_diagnostic) return;
+    set({ user: { ...current, has_completed_diagnostic: true } });
   },
 
   markLifetimePro: () => {
     const current = get().user;
-    if (current) {
-      set({ user: { ...current, is_lifetime_pro: true } });
-    }
+    if (!current || current.is_lifetime_pro) return;
+    set({ user: { ...current, is_lifetime_pro: true } });
   },
 
   logout: async () => {

@@ -61,6 +61,8 @@ export default function JourneyMapScreen() {
   const [worldLayout, setWorldLayout] = useState<JourneyLayout | null>(null);
   const [selectedStage, setSelectedStage] = useState<StageNode | null>(null);
 
+  const userId = user?.id ?? null;
+
   useEffect(() => {
     void soundController.preloadAll();
     return () => {
@@ -70,22 +72,16 @@ export default function JourneyMapScreen() {
     };
   }, []);
 
-  useEffect(() => {
-    if (user) {
-      void loadTimeline();
-    }
-  }, [user, loadTimeline]);
-
   useFocusEffect(
     useCallback(() => {
-      if (!user) return;
+      if (!userId) return;
       void (async () => {
         if (token && guestResultJson && !guestResultSynced) {
           await syncPendingGuestResult(token);
         }
         await loadTimeline();
       })();
-    }, [user, token, guestResultJson, guestResultSynced, syncPendingGuestResult, loadTimeline])
+    }, [userId, token, guestResultJson, guestResultSynced, syncPendingGuestResult, loadTimeline])
   );
 
   const stages = timeline?.stages ?? [];
