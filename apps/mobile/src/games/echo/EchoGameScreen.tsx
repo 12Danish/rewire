@@ -7,7 +7,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { HelpCircle, SkipForward, X } from 'lucide-react-native';
+import { HelpCircle, SkipForward, Sparkles, X } from 'lucide-react-native';
 
 import { AppText, Button } from '@/components';
 import { GameHeader } from '@/games/shared/components';
@@ -16,19 +16,17 @@ import { gameHaptics } from '@/games/shared/feedback/gameHaptics';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { colors, layout, radius, spacing } from '@/theme';
 
-import { selectEchoChallenge } from './config/challengePool';
+import { getProjectedNodeMap } from './config/constellationLayouts';
 import { ECHO_CONFIG, ECHO_ROUNDS_CONFIG } from './config/echoConfig';
-import {
-  createEchoGameState,
-  getCurrentExpectedSequence,
-} from './engine/sequenceRecall';
-import { EchoNodeId } from './engine/types';
 import { EchoBoard } from './components/EchoBoard';
+import { EchoConnection } from './components/EchoConnection';
+import { EchoDissolution } from './components/EchoDissolution';
 import { EchoInstruction } from './components/EchoInstruction';
 import {
   EchoRecallDots,
   EchoRoundProgress,
 } from './components/EchoRoundProgress';
+import { useEchoGame } from './hooks/useEchoGame';
 import { EchoCompletionResult } from './types';
 
 interface EchoGameScreenProps {
@@ -40,18 +38,15 @@ interface EchoGameScreenProps {
   error?: string | null;
 }
 
-const EMPTY_NODE_SET: ReadonlySet<EchoNodeId> = new Set();
-
 /**
- * Stage 2: echo. screen shell (Phase 2).
- * Composes the shared GameHeader, editorial title, round indicator, dynamic
- * phase prompt, responsive 9-node SVG constellation, recall pips, Hint modal,
- * and Skip stage footer. Observation playback, dissolution, and continuous
- * finger tracing hook directly into this shell in Milestone B.
+ * Stage 2: echo. interactive cognitive game screen.
+ * Watch the living pink signal -> remember its path -> watch the constellation
+ * dissolve -> trace or tap the remembered sequence -> restore the melody.
  */
 export function EchoGameScreen({
   onExit,
   onSkip,
+  onComplete,
   challengeIndex = 0,
   submitting = false,
   error = null,
@@ -62,19 +57,28 @@ export function EchoGameScreen({
 
   const [showHintModal, setShowHintModal] = useState(false);
 
-  const challenge = useMemo(
-    () => selectEchoChallenge(challengeIndex),
-    [challengeIndex]
-  );
-  const [gameState] = useState(() => createEchoGameState(challenge));
+  const {
+    gameState,
+    expectedSequence,
+    activeNodeIds,
+    recalledNodeIds,
+    connectedNodes,
+    lastRecalledNodeId,
+    activeTravel,
+    errorEdge,
+    dissolveProgress,
+    showTutorialHint,
+    handleSelectNode,
+    setModalPaused,
+    abandon,
+  } = useEchoGame({
+    challengeIndex,
+    onComplete,
+  });
 
   useEffect(() => {
     gameAudio.setMuted(soundMuted);
   }, [soundMuted]);
-
-  useEffect(() => {
-    void gameAudio.preloadEchoSounds();
-  }, []);
 
   // Responsive square board sized to guarantee zero scrolling on 360x800+ phones
   const boardSize = useMemo(() => {
@@ -83,11 +87,15 @@ export function EchoGameScreen({
     return Math.round(Math.max(230, Math.min(horizontalCap, verticalCap)));
   }, [width, height]);
 
-  const expectedSequence = getCurrentExpectedSequence(gameState);
+  const nodeMap = useMemo(() => getProjectedNodeMap(boardSize), [boardSize]);
+
   const roundCfg =
     ECHO_ROUNDS_CONFIG[
       Math.min(gameState.roundIndex, ECHO_ROUNDS_CONFIG.length - 1)
     ];
+
+  const isRecalling = gameState.phase === 'recalling';
+  const isDissolving = gameState.phase === 'dissolving';
 
   const handleToggleMute = async () => {
     const next = await toggleSoundMuted();
@@ -100,18 +108,21 @@ export function EchoGameScreen({
   const handleOpenHint = () => {
     gameAudio.play('ui_tap');
     gameHaptics.trigger('selection');
+    setModalPaused(true);
     setShowHintModal(true);
   };
 
   const handleCloseHint = () => {
     gameAudio.play('ui_tap');
     setShowHintModal(false);
+    setModalPaused(false);
   };
 
   const handleExitPress = () => {
     if (!onExit) return;
     gameAudio.play('ui_tap');
     gameHaptics.trigger('selection');
+    abandon();
     onExit();
   };
 
@@ -119,8 +130,44 @@ export function EchoGameScreen({
     if (!onSkip || submitting) return;
     gameAudio.play('ui_tap');
     gameHaptics.trigger('selection');
+    abandon();
     onSkip();
   };
+
+  const connectionLayer = useMemo(() => {
+    if (isDissolving) return null;
+    if (connectedNodes.length === 0 && !activeTravel && !errorEdge) return null;
+    return (
+      <EchoConnection
+        boardSize={boardSize}
+        nodeMap={nodeMap}
+        connectedNodes={connectedNodes}
+        activeTravel={activeTravel}
+        errorEdge={errorEdge}
+        celebrating={gameState.phase === 'round_success'}
+      />
+    );
+  }, [
+    isDissolving,
+    connectedNodes,
+    activeTravel,
+    errorEdge,
+    boardSize,
+    nodeMap,
+    gameState.phase,
+  ]);
+
+  const overlayLayer = useMemo(() => {
+    if (!isDissolving) return null;
+    return (
+      <EchoDissolution
+        boardSize={boardSize}
+        nodeMap={nodeMap}
+        sequence={expectedSequence}
+        progress={dissolveProgress}
+      />
+    );
+  }, [isDissolving, boardSize, nodeMap, expectedSequence, dissolveProgress]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -153,16 +200,21 @@ export function EchoGameScreen({
           <EchoInstruction
             phase={gameState.phase}
             roundIndex={gameState.roundIndex}
-            showTutorialCopy={gameState.roundIndex === 0}
+            showTutorialCopy={showTutorialHint}
           />
         </View>
 
         <View style={styles.boardSection}>
           <EchoBoard
             boardSize={boardSize}
-            activeNodeIds={EMPTY_NODE_SET}
-            recalledNodeIds={EMPTY_NODE_SET}
-            interactive={gameState.phase === 'recalling'}
+            activeNodeIds={activeNodeIds}
+            recalledNodeIds={recalledNodeIds}
+            lastRecalledNodeId={lastRecalledNodeId}
+            errorNodeId={gameState.wrongNodeId}
+            interactive={isRecalling}
+            onSelectNode={handleSelectNode}
+            connectionLayer={connectionLayer}
+            overlayLayer={overlayLayer}
           />
 
           <EchoRecallDots
@@ -177,6 +229,17 @@ export function EchoGameScreen({
             <AppText variant="caption" tone="error" style={styles.errorText}>
               {error}
             </AppText>
+          ) : showTutorialHint ? (
+            <View style={styles.tutorialChip}>
+              <Sparkles
+                size={13}
+                color={colors.neural.active}
+                strokeWidth={2.3}
+              />
+              <AppText variant="caption" tone="secondary">
+                Drag between nodes or tap each one in order
+              </AppText>
+            </View>
           ) : null}
 
           <View style={styles.actionRow}>
@@ -297,6 +360,19 @@ const styles = StyleSheet.create({
   footer: {
     alignItems: 'center',
     gap: spacing.xs,
+    minHeight: 42,
+    justifyContent: 'center',
+  },
+  tutorialChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+    backgroundColor: colors.neural.subtle,
+    borderWidth: 1,
+    borderColor: colors.neural.active,
   },
   errorText: {
     textAlign: 'center',

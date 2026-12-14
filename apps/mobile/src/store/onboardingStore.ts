@@ -9,6 +9,7 @@ export const ONBOARDING_STORAGE_KEYS = {
   GUEST_STAGE1_RESULT: 'rewire:guest_stage1_result:v2',
   GUEST_RESULT_SYNCED: 'rewire:guest_result_synced:v1',
   CIRCUIT_TUTORIAL_DONE: 'rewire:circuit_tutorial_done:v1',
+  ECHO_TUTORIAL_DONE: 'rewire:echo_tutorial_done:v1',
   SOUND_MUTED: 'rewire:sound_muted:v1',
 } as const;
 
@@ -16,6 +17,7 @@ interface OnboardingState {
   hydrated: boolean;
   introCompleted: boolean;
   circuitTutorialDone: boolean;
+  echoTutorialDone: boolean;
   soundMuted: boolean;
   guestResultJson: string | null;
   guestResultSynced: boolean;
@@ -23,6 +25,7 @@ interface OnboardingState {
   hydrate: () => Promise<void>;
   markIntroCompleted: () => Promise<void>;
   markCircuitTutorialDone: () => Promise<void>;
+  markEchoTutorialDone: () => Promise<void>;
   setSoundMuted: (muted: boolean) => Promise<void>;
   toggleSoundMuted: () => Promise<boolean>;
   setGuestResultJson: (json: string) => Promise<void>;
@@ -38,6 +41,7 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
   hydrated: false,
   introCompleted: false,
   circuitTutorialDone: false,
+  echoTutorialDone: false,
   soundMuted: false,
   guestResultJson: null,
   guestResultSynced: false,
@@ -48,6 +52,7 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
       const entries = await AsyncStorage.multiGet([
         ONBOARDING_STORAGE_KEYS.INTRO_COMPLETED,
         ONBOARDING_STORAGE_KEYS.CIRCUIT_TUTORIAL_DONE,
+        ONBOARDING_STORAGE_KEYS.ECHO_TUTORIAL_DONE,
         ONBOARDING_STORAGE_KEYS.SOUND_MUTED,
         ONBOARDING_STORAGE_KEYS.GUEST_STAGE1_RESULT,
         ONBOARDING_STORAGE_KEYS.GUEST_RESULT_SYNCED,
@@ -59,6 +64,8 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
         introCompleted: map.get(ONBOARDING_STORAGE_KEYS.INTRO_COMPLETED) === 'true',
         circuitTutorialDone:
           map.get(ONBOARDING_STORAGE_KEYS.CIRCUIT_TUTORIAL_DONE) === 'true',
+        echoTutorialDone:
+          map.get(ONBOARDING_STORAGE_KEYS.ECHO_TUTORIAL_DONE) === 'true',
         soundMuted: map.get(ONBOARDING_STORAGE_KEYS.SOUND_MUTED) === 'true',
         guestResultJson:
           map.get(ONBOARDING_STORAGE_KEYS.GUEST_STAGE1_RESULT) ?? null,
@@ -88,6 +95,19 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
     try {
       await AsyncStorage.setItem(
         ONBOARDING_STORAGE_KEYS.CIRCUIT_TUTORIAL_DONE,
+        'true'
+      );
+    } catch {
+      // non-fatal storage error
+    }
+  },
+
+  markEchoTutorialDone: async () => {
+    if (get().echoTutorialDone) return;
+    set({ echoTutorialDone: true });
+    try {
+      await AsyncStorage.setItem(
+        ONBOARDING_STORAGE_KEYS.ECHO_TUTORIAL_DONE,
         'true'
       );
     } catch {
@@ -195,6 +215,7 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
     set({
       introCompleted: false,
       circuitTutorialDone: false,
+      echoTutorialDone: false,
       guestResultJson: null,
       guestResultSynced: false,
     });
@@ -202,6 +223,7 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
       await AsyncStorage.multiRemove([
         ONBOARDING_STORAGE_KEYS.INTRO_COMPLETED,
         ONBOARDING_STORAGE_KEYS.CIRCUIT_TUTORIAL_DONE,
+        ONBOARDING_STORAGE_KEYS.ECHO_TUTORIAL_DONE,
         ONBOARDING_STORAGE_KEYS.GUEST_STAGE1_RESULT,
         ONBOARDING_STORAGE_KEYS.GUEST_RESULT_SYNCED,
       ]);
