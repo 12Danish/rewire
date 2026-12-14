@@ -1,21 +1,24 @@
 import { Href, useRouter } from 'expo-router';
 import React, { useCallback } from 'react';
 
-import { SignalGame } from '@/features/games/signal/SignalGame';
-import { GuestSignalResult } from '@/features/games/signal/types';
+import {
+  CircuitCompletionResult,
+  CircuitGameScreen,
+  serializeGuestCircuitResult,
+} from '@/games/circuit';
 import { useOnboardingStore } from '@/store/onboardingStore';
 
-export default function GuestSignalScreen() {
+export default function GuestCircuitScreen() {
   const router = useRouter();
   const setGuestResultJson = useOnboardingStore((s) => s.setGuestResultJson);
 
   const handleComplete = useCallback(
-    async (result: GuestSignalResult) => {
-      await setGuestResultJson(JSON.stringify(result));
+    async (result: CircuitCompletionResult) => {
+      await setGuestResultJson(serializeGuestCircuitResult(result));
       router.replace('/welcome/spark' as Href);
     },
     [setGuestResultJson, router]
   );
 
-  return <SignalGame mode="guest" onComplete={handleComplete} />;
+  return <CircuitGameScreen onComplete={handleComplete} />;
 }

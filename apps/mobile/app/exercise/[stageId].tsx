@@ -1,24 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Href, useLocalSearchParams, useRouter } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Check, Flame, Sparkles, X } from 'lucide-react-native';
+import { Check, Flame, X } from 'lucide-react-native';
 
 import { CompleteStageResponse } from '@/api/client';
-import { AppText, Button, ProgressBar, StarRewardBurst, Surface, Wordmark } from '@/components';
+import { AppText, Button, ProgressBar, Surface } from '@/components';
 import { EXERCISE_CATALOG } from '@/exercises/catalog';
-import { SignalGame } from '@/features/games/signal/SignalGame';
-import { GuestSignalResult } from '@/features/games/signal/types';
 import { formatStarLabel, getStars } from '@/features/journey/stageMeta';
-import { AchievementBadgeIcon } from '@/features/stats';
+import {
+  CircuitCompletionResult,
+  CircuitGameScreen,
+} from '@/games/circuit';
+import {
+  formatElapsedClock,
+  StageCompletionContract,
+} from '@/games/core';
+import { StageCompletionCelebration } from '@/games/shared/components';
 import { NoodleBadge } from '@/illustrations';
 import { triggerSuccessHaptic } from '@/lib/haptics';
 import { soundController } from '@/lib/soundController';
 import { useProgressStore } from '@/store/progressStore';
 import { colors, layout, radius, spacing } from '@/theme';
-
-const NOODLE_CELEBRATE_IMG = require('../../assets/images/noodle-celebrate.png');
-const NOODLE_SAD_IMG = require('../../assets/images/sad-noodle.png');
 
 const PILLAR_COLOR_MAP = {
   focus: colors.brand.cobalt,
@@ -31,7 +34,8 @@ export default function ExercisePlayerScreen() {
   const { stageId } = useLocalSearchParams<{ stageId: string }>();
   const stageNumber = Number(stageId) || 1;
 
-  const exerciseSet = EXERCISE_CATALOG[stageNumber] ?? EXERCISE_CATALOG[1];
+  const exerciseSet = EXERCISE_CATALOG[stageNumber] ?? EXERCISE_CATALOG[2];
+  const timeline = useProgressStore((s) => s.timeline);
   const completeStage = useProgressStore((s) => s.completeStage);
   const ackAchievements = useProgressStore((s) => s.ackAchievements);
   const loading = useProgressStore((s) => s.loading);
@@ -43,9 +47,10 @@ export default function ExercisePlayerScreen() {
   const [correctCount, setCorrectCount] = useState(0);
   const [combo, setCombo] = useState(0);
   const [retryKey, setRetryKey] = useState(0);
-  const [signalSummary, setSignalSummary] = useState<{
-    correct: number;
-    total: number;
+  const [circuitSummary, setCircuitSummary] = useState<{
+    sessionId: string;
+    moveCount: number;
+    elapsedMs: number;
   } | null>(null);
   const [result, setResult] = useState<CompleteStageResponse | null>(null);
   const ackedRunRef = useRef<string | null>(null);
@@ -104,22 +109,22 @@ export default function ExercisePlayerScreen() {
     setChecked(false);
     setCorrectCount(0);
     setCombo(0);
-    setSignalSummary(null);
+    setCircuitSummary(null);
     setResult(null);
     setRetryKey((k) => k + 1);
   };
 
-  const handleSignalComplete = async (signalRes: GuestSignalResult) => {
-    setSignalSummary({
-      correct: signalRes.roundsCorrect,
-      total: signalRes.roundsTotal,
+  const handleCircuitComplete = async (circuitRes: CircuitCompletionResult) => {
+    setCircuitSummary({
+      sessionId: circuitRes.sessionId,
+      moveCount: circuitRes.moveCount,
+      elapsedMs: circuitRes.elapsedMs,
     });
     try {
-      const completion = await completeStage(1, signalRes.accuracyPct);
-      if (getStars(signalRes.accuracyPct) > 0) {
-        soundController.play('exercise_complete');
-        void triggerSuccessHaptic();
-      }
+      const completion = await completeStage(
+        1,
+        circuitRes.outcome.normalizedScore
+      );
       setResult(completion);
     } catch {
       // error stored in progressStore
@@ -127,224 +132,103 @@ export default function ExercisePlayerScreen() {
   };
 
   if (result) {
-    const shownCorrect = signalSummary ? signalSummary.correct : correctCount;
-    const shownTotal = signalSummary ? signalSummary.total : rounds.length;
     const earnedStars = result.earned_stars ?? getStars(result.score);
     const passed = earnedStars > 0;
-    const headline =
-      earnedStars === 3
+    const isCircuit = stageNumber === 1;
+
+    const headline = isCircuit
+      ? 'You made the connection.'
+      : earnedStars === 3
         ? 'Mind sharpened!'
         : earnedStars === 2
           ? 'Solid focus!'
           : earnedStars === 1
             ? 'Stage cleared!'
             : 'No stars earned yet.';
-    const contributions = result.skill_contributions ?? [];
-    const maxContribution = Math.max(
-      1,
-      ...contributions.map((item) => item.points),
+
+    const subtitle = isCircuit
+      ? 'Every move counted on circuit.'
+      : passed
+        ? `${exerciseSet.title} • ${formatStarLabel(earnedStars)} (${correctCount}/${rounds.length} sharp calls)`
+        : `You got 0/${rounds.length} right on ${exerciseSet.title}. Earn at least 1 star to unlock the next stage.`;
+
+    const metrics = isCircuit && circuitSummary
+      ? [
+          { label: 'Moves', value: String(circuitSummary.moveCount) },
+          { label: 'Time', value: formatElapsedClock(circuitSummary.elapsedMs) },
+          { label: 'Rating', value: `${earnedStars}/3` },
+        ]
+      : [
+          { label: 'Sharp calls', value: `${correctCount}/${rounds.length}` },
+          { label: 'Rating', value: `${earnedStars}/3` },
+        ];
+
+    const nextStageNum = stageNumber + 1;
+    const nextStageNode = timeline?.stages.find(
+      (s) => s.stage_number === nextStageNum
     );
-    const newlyUnlocked = result.newly_unlocked_achievements ?? [];
+    const canAdvanceDirectly =
+      passed &&
+      Boolean(nextStageNode) &&
+      nextStageNode?.status !== 'locked' &&
+      nextStageNode?.status !== 'pro_locked';
+
+    const contract: StageCompletionContract = {
+      sessionId: circuitSummary?.sessionId ?? `stage-${stageNumber}-${retryKey}`,
+      stageNumber,
+      stageLabel: `STAGE ${String(stageNumber).padStart(2, '0')}`,
+      stageDisplayName: isCircuit ? 'circuit.' : exerciseSet.title,
+      gameType: isCircuit ? 'circuit' : 'deduction',
+      earnedStars,
+      maxStars: result.max_stars || 3,
+      earnedXp: result.points_earned,
+      cognitivePointsEarned: result.cognitive_points_earned,
+      headline,
+      subtitle,
+      metrics,
+      skillContributions: result.skill_contributions ?? [],
+      isReplayWithoutGain: result.is_replay_without_gain,
+      newlyUnlockedAchievements: result.newly_unlocked_achievements ?? [],
+      shouldShowPaywall: result.should_show_paywall,
+      mentalPowerGainPct: result.mental_power_gain_pct,
+      nextStageAvailable: canAdvanceDirectly,
+    };
+
+    const handleContinue = () => {
+      if (canAdvanceDirectly) {
+        router.replace(`/exercise/${nextStageNum}` as Href);
+        return;
+      }
+      if (passed && nextStageNode?.status === 'pro_locked') {
+        router.replace('/paywall');
+        return;
+      }
+      router.replace('/(main)/home');
+    };
 
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <ScrollView
-          contentContainerStyle={styles.container}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.topRow}>
-            <Wordmark size="standard" />
-            <View style={passed ? styles.completePill : styles.retryPill}>
-              <AppText variant="label" tone="inverse">
-                {passed ? `STAGE ${stageNumber} COMPLETE` : 'TRY AGAIN'}
-              </AppText>
-            </View>
-          </View>
-
-          <View style={styles.victoryBody}>
-            <View style={styles.victoryHero}>
-              <Image
-                source={passed ? NOODLE_CELEBRATE_IMG : NOODLE_SAD_IMG}
-                style={styles.heroNoodleImg}
-                resizeMode="contain"
-                accessibilityLabel={
-                  passed ? 'Noodle mascot celebrating' : 'Sad Noodle mascot'
-                }
-              />
-              <StarRewardBurst stars={earnedStars} size={58} animate={passed} />
-            </View>
-
-            <View style={styles.victoryHeadlineWrap}>
-              <AppText variant="pageHeading" style={styles.centeredText}>
-                {headline}
-              </AppText>
-              <AppText variant="body" tone="secondary" style={styles.centeredText}>
-                {passed
-                  ? `${exerciseSet.title} • ${formatStarLabel(earnedStars)} (${shownCorrect}/${shownTotal} sharp calls)`
-                  : `You got 0/${shownTotal} right on ${exerciseSet.title}. Earn at least 1 star to unlock the next stage.`}
-              </AppText>
-            </View>
-
-            <Surface tone="surface" style={styles.resultCard}>
-              <View style={styles.resultRow}>
-                <View style={styles.resultStat}>
-                  <AppText variant="stat" tone={passed ? 'cobalt' : 'muted'}>
-                    +{result.points_earned}
-                  </AppText>
-                  <AppText variant="caption" tone="muted">
-                    XP earned
-                  </AppText>
-                </View>
-                <View style={styles.divider} />
-                <View style={styles.resultStat}>
-                  <AppText
-                    variant="stat"
-                    tone={result.cognitive_points_earned > 0 ? 'cobalt' : 'muted'}
-                  >
-                    +{result.cognitive_points_earned}
-                  </AppText>
-                  <AppText variant="caption" tone="muted">
-                    Cognitive pts
-                  </AppText>
-                </View>
-              </View>
-            </Surface>
-
-            {contributions.length > 0 ? (
-              <Surface tone="surface" style={styles.skillsTrainedCard}>
-                <View style={styles.skillsHeader}>
-                  <AppText variant="label" tone="cobalt">
-                    SKILLS TRAINED
-                  </AppText>
-                  <AppText variant="caption" tone="muted">
-                    Added to your profile
-                  </AppText>
-                </View>
-                <View style={styles.skillsList}>
-                  {contributions.map((item) => {
-                    const ratio = Math.max(0.18, item.points / maxContribution);
-                    return (
-                      <View key={item.dimension} style={styles.skillItem}>
-                        <View style={styles.skillItemTop}>
-                          <AppText variant="supporting" style={styles.skillName}>
-                            {item.name}
-                          </AppText>
-                          <AppText variant="supporting" tone="cobalt">
-                            +{item.points} pts
-                          </AppText>
-                        </View>
-                        <View style={styles.skillBarTrack}>
-                          <View
-                            style={[
-                              styles.skillBarFill,
-                              { width: `${Math.round(ratio * 100)}%` },
-                            ]}
-                          />
-                        </View>
-                      </View>
-                    );
-                  })}
-                </View>
-              </Surface>
-            ) : passed && result.is_replay_without_gain ? (
-              <Surface tone="stone" style={styles.replayBanner}>
-                <AppText variant="supporting" tone="secondary">
-                  Replay complete. Beat your best star rating on this stage to earn additional cognitive training points.
-                </AppText>
-              </Surface>
-            ) : null}
-
-            {newlyUnlocked.length > 0 ? (
-              <Surface tone="surface" style={styles.unlockCard}>
-                <View style={styles.unlockHeader}>
-                  <Sparkles size={16} color={colors.brand.cobalt} />
-                  <AppText variant="label" tone="cobalt">
-                    {newlyUnlocked.length === 1
-                      ? 'ACHIEVEMENT UNLOCKED'
-                      : `${newlyUnlocked.length} ACHIEVEMENTS UNLOCKED`}
-                  </AppText>
-                </View>
-                {newlyUnlocked.map((badge) => (
-                  <View key={badge.id} style={styles.unlockRow}>
-                    <AchievementBadgeIcon
-                      iconKey={badge.icon_key}
-                      unlocked
-                      size={40}
-                    />
-                    <View style={styles.unlockCopy}>
-                      <AppText variant="supporting" style={styles.skillName}>
-                        {badge.name}
-                      </AppText>
-                      <AppText variant="caption" tone="secondary">
-                        {badge.description}
-                      </AppText>
-                    </View>
-                  </View>
-                ))}
-              </Surface>
-            ) : null}
-
-            {passed && result.should_show_paywall ? (
-              <Surface tone="stone" style={styles.paywallTeaser}>
-                <AppText variant="label" tone="cobalt">
-                  3 STAGES COMPLETED
-                </AppText>
-                <AppText variant="cardHeading">
-                  You’re already +{result.mental_power_gain_pct}% sharper. Don’t
-                  stop now.
-                </AppText>
-                <AppText variant="supporting" tone="secondary">
-                  2 free workouts a week only maintains. Unlock daily rewiring
-                  and Stages 4+ forever for a one-time $29.
-                </AppText>
-              </Surface>
-            ) : null}
-          </View>
-
-          <View style={styles.victoryFooter}>
-            {!passed ? (
-              <>
-                <Button
-                  label={`Try Stage ${stageNumber} again`}
-                  onPress={handleRetryStage}
-                />
-                <Button
-                  label="Back to my path"
-                  variant="ghost"
-                  onPress={() => router.replace('/(main)/home')}
-                />
-              </>
-            ) : result.should_show_paywall ? (
-              <>
-                <Button
-                  label="Unlock Lifetime Pro ($29)"
-                  onPress={() => router.replace('/paywall')}
-                />
-                <Button
-                  label="Continue"
-                  variant="ghost"
-                  onPress={() => router.replace('/(main)/home')}
-                />
-              </>
-            ) : (
-              <Button
-                label="Continue"
-                onPress={() => router.replace('/(main)/home')}
-              />
-            )}
-          </View>
-        </ScrollView>
-      </SafeAreaView>
+      <StageCompletionCelebration
+        contract={contract}
+        primaryLabel={canAdvanceDirectly ? 'Continue \u2192' : 'Back to my path'}
+        secondaryLabel="Return to map"
+        onContinue={handleContinue}
+        onReturnToMap={() => router.replace('/(main)/home')}
+        onRetry={!passed ? handleRetryStage : undefined}
+        onUpgradePro={
+          passed && result.should_show_paywall
+            ? () => router.replace('/paywall')
+            : undefined
+        }
+      />
     );
   }
 
   if (stageNumber === 1) {
     return (
-      <SignalGame
+      <CircuitGameScreen
         key={`stage1-${retryKey}`}
-        mode="stage"
         onExit={() => router.back()}
-        onComplete={handleSignalComplete}
+        onComplete={handleCircuitComplete}
         submitting={loading}
         error={error}
       />

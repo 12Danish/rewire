@@ -42,7 +42,7 @@ export default function EntryScreen() {
   }
 
   if (introCompleted) {
-    return <Redirect href="/welcome/signal" />;
+    return <Redirect href="/welcome/circuit" />;
   }
 
   return <AwakeningSequence />;

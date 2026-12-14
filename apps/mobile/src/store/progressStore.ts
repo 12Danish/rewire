@@ -12,7 +12,7 @@ import {
   fetchTimelineApi,
   submitDiagnosticApi,
 } from '@/api/client';
-import { generateUuidV4 } from '@/features/games/signal/types';
+import { generateUuidV4 } from '@/lib/uuid';
 import { useAuthStore } from '@/store/authStore';
 
 export interface PendingStageCelebration {

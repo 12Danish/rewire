@@ -2,24 +2,27 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 
 import { GuestSyncResponse, syncGuestSignalApi } from '@/api/client';
-import { parseGuestSignalResult } from '@/features/games/signal/types';
+import { parseGuestCircuitResult } from '@/games/circuit/types';
 
 export const ONBOARDING_STORAGE_KEYS = {
   INTRO_COMPLETED: 'rewire:intro_completed:v1',
-  GUEST_SIGNAL_RESULT: 'rewire:guest_signal_result:v1',
+  GUEST_STAGE1_RESULT: 'rewire:guest_stage1_result:v2',
   GUEST_RESULT_SYNCED: 'rewire:guest_result_synced:v1',
+  CIRCUIT_TUTORIAL_DONE: 'rewire:circuit_tutorial_done:v1',
   SOUND_MUTED: 'rewire:sound_muted:v1',
 } as const;
 
 interface OnboardingState {
   hydrated: boolean;
   introCompleted: boolean;
+  circuitTutorialDone: boolean;
   soundMuted: boolean;
   guestResultJson: string | null;
   guestResultSynced: boolean;
 
   hydrate: () => Promise<void>;
   markIntroCompleted: () => Promise<void>;
+  markCircuitTutorialDone: () => Promise<void>;
   setSoundMuted: (muted: boolean) => Promise<void>;
   toggleSoundMuted: () => Promise<boolean>;
   setGuestResultJson: (json: string) => Promise<void>;
@@ -34,6 +37,7 @@ let inFlightGuestSync: Promise<GuestSyncResponse | null> | null = null;
 export const useOnboardingStore = create<OnboardingState>((set, get) => ({
   hydrated: false,
   introCompleted: false,
+  circuitTutorialDone: false,
   soundMuted: false,
   guestResultJson: null,
   guestResultSynced: false,
@@ -43,8 +47,9 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
     try {
       const entries = await AsyncStorage.multiGet([
         ONBOARDING_STORAGE_KEYS.INTRO_COMPLETED,
+        ONBOARDING_STORAGE_KEYS.CIRCUIT_TUTORIAL_DONE,
         ONBOARDING_STORAGE_KEYS.SOUND_MUTED,
-        ONBOARDING_STORAGE_KEYS.GUEST_SIGNAL_RESULT,
+        ONBOARDING_STORAGE_KEYS.GUEST_STAGE1_RESULT,
         ONBOARDING_STORAGE_KEYS.GUEST_RESULT_SYNCED,
       ]);
 
@@ -52,9 +57,11 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
       set({
         hydrated: true,
         introCompleted: map.get(ONBOARDING_STORAGE_KEYS.INTRO_COMPLETED) === 'true',
+        circuitTutorialDone:
+          map.get(ONBOARDING_STORAGE_KEYS.CIRCUIT_TUTORIAL_DONE) === 'true',
         soundMuted: map.get(ONBOARDING_STORAGE_KEYS.SOUND_MUTED) === 'true',
         guestResultJson:
-          map.get(ONBOARDING_STORAGE_KEYS.GUEST_SIGNAL_RESULT) ?? null,
+          map.get(ONBOARDING_STORAGE_KEYS.GUEST_STAGE1_RESULT) ?? null,
         guestResultSynced:
           map.get(ONBOARDING_STORAGE_KEYS.GUEST_RESULT_SYNCED) === 'true',
       });
@@ -68,6 +75,19 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
     try {
       await AsyncStorage.setItem(
         ONBOARDING_STORAGE_KEYS.INTRO_COMPLETED,
+        'true'
+      );
+    } catch {
+      // non-fatal storage error
+    }
+  },
+
+  markCircuitTutorialDone: async () => {
+    if (get().circuitTutorialDone) return;
+    set({ circuitTutorialDone: true });
+    try {
+      await AsyncStorage.setItem(
+        ONBOARDING_STORAGE_KEYS.CIRCUIT_TUTORIAL_DONE,
         'true'
       );
     } catch {
@@ -97,7 +117,7 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
     set({ guestResultJson: json, guestResultSynced: false });
     try {
       await AsyncStorage.multiSet([
-        [ONBOARDING_STORAGE_KEYS.GUEST_SIGNAL_RESULT, json],
+        [ONBOARDING_STORAGE_KEYS.GUEST_STAGE1_RESULT, json],
         [ONBOARDING_STORAGE_KEYS.GUEST_RESULT_SYNCED, 'false'],
       ]);
     } catch {
@@ -127,20 +147,23 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
       return null;
     }
 
-    const parsed = parseGuestSignalResult(guestResultJson);
+    const parsed = parseGuestCircuitResult(guestResultJson);
     if (!parsed) {
       return null;
     }
 
     inFlightGuestSync = (async () => {
       try {
+        // Temporary compatible bridge until Milestone C switches sync-guest to full Circuit replay validation
+        const equivalentCorrect =
+          parsed.earnedStars === 3 ? 7 : parsed.earnedStars === 2 ? 4 : 2;
         const res = await syncGuestSignalApi(token, {
           attempt_id: parsed.attemptId,
           exercise_id: 'signal',
-          exercise_version: parsed.exerciseVersion ?? 1,
-          rounds_total: parsed.roundsTotal,
-          rounds_correct: parsed.roundsCorrect,
-          duration_ms: parsed.durationMs,
+          exercise_version: parsed.puzzleVersion ?? 1,
+          rounds_total: 7,
+          rounds_correct: equivalentCorrect,
+          duration_ms: Math.max(2000, Math.min(600000, parsed.elapsedMs)),
         });
         await get().markGuestResultSynced();
         return res;
@@ -159,7 +182,7 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
     set({ guestResultJson: null, guestResultSynced: false });
     try {
       await AsyncStorage.multiRemove([
-        ONBOARDING_STORAGE_KEYS.GUEST_SIGNAL_RESULT,
+        ONBOARDING_STORAGE_KEYS.GUEST_STAGE1_RESULT,
         ONBOARDING_STORAGE_KEYS.GUEST_RESULT_SYNCED,
       ]);
     } catch {
@@ -170,13 +193,15 @@ export const useOnboardingStore = create<OnboardingState>((set, get) => ({
   resetForDev: async () => {
     set({
       introCompleted: false,
+      circuitTutorialDone: false,
       guestResultJson: null,
       guestResultSynced: false,
     });
     try {
       await AsyncStorage.multiRemove([
         ONBOARDING_STORAGE_KEYS.INTRO_COMPLETED,
-        ONBOARDING_STORAGE_KEYS.GUEST_SIGNAL_RESULT,
+        ONBOARDING_STORAGE_KEYS.CIRCUIT_TUTORIAL_DONE,
+        ONBOARDING_STORAGE_KEYS.GUEST_STAGE1_RESULT,
         ONBOARDING_STORAGE_KEYS.GUEST_RESULT_SYNCED,
       ]);
     } catch {

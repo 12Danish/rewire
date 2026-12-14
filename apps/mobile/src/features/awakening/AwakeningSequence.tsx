@@ -95,7 +95,7 @@ export function AwakeningSequence() {
     stopAll();
     void triggerLightHaptic(reducedMotion);
     await markIntroCompleted();
-    router.replace('/welcome/signal');
+    router.replace('/welcome/circuit');
   }, [stopTimeline, stopAll, reducedMotion, markIntroCompleted, router]);
 
   const handleStartThinking = useCallback(async () => {
@@ -106,7 +106,7 @@ export function AwakeningSequence() {
     void triggerMediumHaptic(reducedMotion);
     stopTimeline();
     await markIntroCompleted();
-    router.replace('/welcome/signal');
+    router.replace('/welcome/circuit');
   }, [
     playCue,
     fadeOutCue,

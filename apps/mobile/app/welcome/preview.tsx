@@ -6,9 +6,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StageNode } from '@/api/client';
 import { AppText, Button, Surface } from '@/components';
 import {
-  GuestSignalResult,
-  parseGuestSignalResult,
-} from '@/features/games/signal/types';
+  GuestCircuitResult,
+  parseGuestCircuitResult,
+} from '@/games/circuit/types';
 import {
   ChapterProgressBanner,
   GuestSaveSheet,
@@ -22,18 +22,18 @@ import { soundController } from '@/lib/soundController';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { colors, layout, spacing } from '@/theme';
 
-const DEV_PREVIEW_SAMPLE: GuestSignalResult = {
-  schemaVersion: 1,
+const DEV_PREVIEW_SAMPLE: GuestCircuitResult = {
+  schemaVersion: 2,
   attemptId: '00000000-0000-4000-8000-000000000001',
-  exerciseId: 'signal',
-  exerciseVersion: 1,
-  mode: 'color',
-  roundsTotal: 7,
-  roundsCorrect: 6,
-  accuracyPct: 86,
-  durationMs: 14200,
-  completed: true,
-  provisionalXp: 112,
+  gameType: 'circuit',
+  puzzleId: 'circuit_001',
+  puzzleVersion: 1,
+  moves: [],
+  moveCount: 8,
+  elapsedMs: 24200,
+  earnedStars: 3,
+  normalizedScore: 100,
+  provisionalXp: 120,
   completedAt: '2026-12-14T14:00:00.000Z',
 };
 
@@ -50,13 +50,13 @@ export default function GuestJourneyPreviewScreen() {
   const promptShownRef = useRef(false);
 
   const result = useMemo(() => {
-    const parsed = parseGuestSignalResult(guestResultJson);
+    const parsed = parseGuestCircuitResult(guestResultJson);
     if (parsed) return parsed;
     if (__DEV__ && dev_preview === '1') return DEV_PREVIEW_SAMPLE;
     return null;
   }, [guestResultJson, dev_preview]);
 
-  const stage1Stars = result ? getStars(result.accuracyPct) : 0;
+  const stage1Stars = result ? result.earnedStars || getStars(result.normalizedScore) : 0;
   const stage1Passed = stage1Stars > 0;
 
   useEffect(() => {
@@ -78,14 +78,16 @@ export default function GuestJourneyPreviewScreen() {
     return [
       {
         stage_number: 1,
-        title: 'Signal: Stroop Interference',
-        subtitle: 'Resist autopilot: identify the ink colour, not the word.',
+        title: 'circuit.',
+        subtitle: 'Every connection counts. Rotate tiles to power the bulb.',
         pillar: 'focus',
         duration_label: '1 min',
         xp_reward: 120,
         requires_pro: false,
         status: stage1Passed ? 'completed' : 'current',
-        best_score: stage1Passed ? result.accuracyPct : null,
+        best_score: stage1Passed ? result.normalizedScore : null,
+        best_stars: stage1Stars,
+        max_stars: 3,
       },
       {
         stage_number: 2,
@@ -135,7 +137,7 @@ export default function GuestJourneyPreviewScreen() {
   }, [result, stage1Passed]);
 
   if (!result) {
-    return <Redirect href="/welcome/signal" />;
+    return <Redirect href="/welcome/circuit" />;
   }
 
   const goToAuth = () => {
@@ -151,7 +153,7 @@ export default function GuestJourneyPreviewScreen() {
     setSelectedStage(null);
     soundController.play('button_tap');
     void triggerLightHaptic();
-    router.replace('/welcome/signal');
+    router.replace('/welcome/circuit');
   };
 
   const handleStagePress = (stage: StageNode) => {
@@ -226,7 +228,7 @@ export default function GuestJourneyPreviewScreen() {
                   Complete Stage 1 to unlock the path
                 </AppText>
                 <AppText variant="supporting" tone="secondary">
-                  Get at least 1 answer right in Signal to earn your first star and
+                  Complete the circuit puzzle to earn your first star and
                   open Stage 2.
                 </AppText>
                 <View style={styles.ctaStack}>
@@ -256,7 +258,7 @@ export default function GuestJourneyPreviewScreen() {
       <GuestSaveSheet
         visible={showSavePrompt && stage1Passed}
         xpEarned={result.provisionalXp}
-        accuracyPct={result.accuracyPct}
+        accuracyPct={result.normalizedScore}
         onContinue={goToAuth}
         onDismiss={() => setShowSavePrompt(false)}
       />
