@@ -13,9 +13,9 @@ const STAGE_META_MAP: Record<number, StageDisplayMeta> = {
     noodleLine: 'Make the connection!',
   },
   2: {
-    shortTitle: 'Deduction.',
-    pillarLabel: 'Structured Logic',
-    noodleLine: 'Ready for the next one?',
+    shortTitle: 'echo.',
+    pillarLabel: 'Spatial Memory',
+    noodleLine: 'Remember the path!',
   },
   3: {
     shortTitle: 'First Principles.',

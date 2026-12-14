@@ -698,3 +698,19 @@ Before starting Phase 1 implementation, please confirm these 4 quick choices (re
    - *(Recommended)* Include the same subtle **Skip stage** button (unlocks Stage 3 with 0 XP / 0 stars, keeps `echo.` replayable) alongside the **Home** button and **Hint (`?`)** modal for consistency with `circuit.`.
 4. **Milestone Execution Cadence:**  
    - *(Recommended)* Execute in **3 milestones** — **Milestone A (Phases 1 + 2)**, **Milestone B (Phases 3 + 4 + 5)**, **Milestone C (Phases 6 + 7 + 8)** — with automated tests and visual checks at each checkpoint.
+
+---
+
+## 25. Final Implementation & Verification Record
+
+### Implemented Deliverables
+- **Milestone A (`b454a5d`):** Removed 4 `:Zone.Identifier` audio sidecars, added 3-voice polyphonic pentatonic audio (`shouldCorrectPitch = false` with graceful `1.0x` fallback) and `ffprobe`-calibrated gains (`echo_node`, `echo_dissolve`, `echo_error`, `echo_complete`), built pure TypeScript Echo engine (`src/games/echo/engine/`) + 9-node organic layout + 6 curated geometry-validated 3-round challenges, and built responsive Bauhaus SVG constellation shell (`EchoBoard`, `EchoNode`, `EchoRoundProgress`, `EchoInstruction`, `EchoGameScreen`).
+- **Milestone B (`72c31bc`):** Wrapped root layout in `<GestureHandlerRootView>`, added persistent `echoTutorialDone`, built curved pink pathways + travelling spark + constellation awakening pulse (`EchoConnection`), 18-particle dissolution (`EchoDissolution`), UI-thread elastic finger trail (`EchoFingerTrail`), continuous segment-to-circle tracing + symmetrical magnetic snapping + tap parity (`EchoBoard`), and deterministic `playbackToken`-guarded 3-round orchestration + AppState/Hint pause recovery (`useEchoGame`).
+- **Milestone C:** Wired Stage 2 (`echo.`) into `app/exercise/[stageId].tsx` reusing `StageCompletionCelebration` (both 1–3 star celebration and 0-star Sad Noodle retry), removed legacy `EXERCISE_CATALOG[2]` MCQ rounds, updated Journey Map (`echo.`, custom SVG constellation `StageIcon`, `stageMeta.ts`, `welcome/preview.tsx`), added `AsyncStorage` pending-submission retry queue in `progressStore`, implemented FastAPI `apps/api/app/services/echo_validator.py` + `CompleteStagePayload.echo` validation, updated Stage 2 6D cognitive weights (`echo_001`), and added atomic FK-safe `deduction_001 -> echo_001` migration alias.
+
+### Verified Test & Visual QA Results
+- **TypeScript (`tsc --noEmit`):** Passed with `0` errors.
+- **Mobile Unit Tests (`24/24` passed):** `EchoEngine` (5/5), `EchoHitDetection` (4/4), `EchoLifecycle` (4/4), `CircuitEngine` (8/8), `GameSession` (3/3).
+- **Backend Unit & Live PostgreSQL Integration Tests (`18/18` passed):** `test_echo_game.py` + `test_circuit_game.py` + `test_cognitive_progression.py`.
+- **Headless Chromium `360x800` Visual QA:** Verified zero runtime errors (`RUNTIME_ERRORS: []`) and zero horizontal overflow (`scrollWidth = 360`) across observation (`Watch the signal.` with curved pink paths), Hint `?` pause modal (`Paused.`), clean dissolution into recall (`Recreate the echo.` with zero residual clues), and interactive Round 1 completion (`Perfect echo.` with Cobalt `✓ 1` pill, 3 pink recall pips, glowing reconstructed path, and Bauhaus sparkles).
+- **UI Typography Hygiene:** `NO_DASHES_FOUND` across all Echo and Stage 2 mobile files.

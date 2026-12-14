@@ -259,6 +259,18 @@ export interface CircuitSubmissionPayload {
   elapsed_ms: number;
 }
 
+export interface EchoRoundSubmissionPayload {
+  round_index: number;
+  recalled_nodes: readonly string[];
+}
+
+export interface EchoSubmissionApiPayload {
+  challenge_id: string;
+  config_version: number;
+  elapsed_ms: number;
+  rounds: readonly EchoRoundSubmissionPayload[];
+}
+
 export interface GuestSyncPayload {
   attempt_id: string;
   game_type: 'circuit';
@@ -309,9 +321,11 @@ export async function apiFetch<T>(
 
   if (!response.ok) {
     if (response.status === 502 || response.status === 503 || response.status === 504) {
-      throw new Error(
+      const err = new Error(
         `Cannot reach rewire. API (${response.status}). Restart FastAPI & the API tunnel, then try again.`
-      );
+      ) as Error & { status?: number };
+      err.status = response.status;
+      throw err;
     }
 
     let message = response.statusText || `Request failed (${response.status})`;
@@ -319,13 +333,17 @@ export async function apiFetch<T>(
       const data = await response.json();
       if (typeof data?.detail === 'string') {
         message = data.detail;
+      } else if (typeof data?.detail?.message === 'string') {
+        message = data.detail.message;
       } else if (Array.isArray(data?.detail) && data.detail[0]?.msg) {
         message = data.detail[0].msg;
       }
     } catch {
       // keep default message
     }
-    throw new Error(message);
+    const err = new Error(message) as Error & { status?: number };
+    err.status = response.status;
+    throw err;
   }
 
   return (await response.json()) as T;
@@ -399,7 +417,8 @@ export function completeStageApi(
   score: number,
   idempotencyKey?: string,
   circuit?: CircuitSubmissionPayload,
-  skipped?: boolean
+  skipped?: boolean,
+  echo?: EchoSubmissionApiPayload
 ): Promise<CompleteStageResponse> {
   return apiFetch<CompleteStageResponse>(
     `/progress/stages/${stageNumber}/complete`,
@@ -410,6 +429,7 @@ export function completeStageApi(
         idempotency_key: idempotencyKey ?? null,
         tz: getDeviceTimezone(),
         ...(circuit ? { circuit } : {}),
+        ...(echo ? { echo } : {}),
         ...(skipped ? { skipped: true } : {}),
       }),
     },

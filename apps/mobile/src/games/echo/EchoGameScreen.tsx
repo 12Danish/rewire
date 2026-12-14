@@ -237,7 +237,7 @@ export function EchoGameScreen({
                 strokeWidth={2.3}
               />
               <AppText variant="caption" tone="secondary">
-                Drag between nodes or tap each one in order
+                Drag between nodes or tap each one
               </AppText>
             </View>
           ) : null}

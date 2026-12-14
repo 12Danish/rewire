@@ -96,10 +96,10 @@ export default function GuestJourneyPreviewScreen() {
       },
       {
         stage_number: 2,
-        title: 'Constraint Deduction Matrix',
-        subtitle: 'Chain multi-step clues together without reaching for a prompt.',
+        title: 'echo.',
+        subtitle: 'Every thought leaves a trace. Remember the path.',
         pillar: 'logic',
-        duration_label: '3 min',
+        duration_label: '1 min',
         xp_reward: 180,
         requires_pro: false,
         status: stage1UnlockedNext ? 'current' : 'locked',

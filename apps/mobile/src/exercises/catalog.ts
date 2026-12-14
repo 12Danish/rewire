@@ -25,63 +25,7 @@ export interface StageExerciseSet {
 
 export const EXERCISE_CATALOG: Record<number, StageExerciseSet> = {
   // Stage 1 is powered by the interactive Circuit puzzle (`src/games/circuit/`).
-
-  2: {
-    stageNumber: 2,
-    title: 'Constraint Deduction Matrix',
-    pillar: 'logic',
-    pillarLabel: 'STRUCTURED LOGIC',
-    rounds: [
-      {
-        id: 's2-r1',
-        noodlePrompt: 'No prompts. Chain the 3 clues step by step.',
-        scenarioTitle: 'Release Ownership Puzzle',
-        scenarioBody:
-          'Three engineers (Maya, Omar, and Lin) each own one service: Auth, Billing, or Search.\n• Maya does not own Billing or Search.\n• Omar does not own Billing.',
-        question: 'Who owns the Billing service?',
-        options: [
-          { id: 'a', label: 'Maya' },
-          { id: 'b', label: 'Omar' },
-          { id: 'c', label: 'Lin' },
-        ],
-        correctOptionId: 'c',
-        explanation:
-          'Maya can only own Auth. With Billing ruled out for both Maya and Omar, Lin must own Billing (leaving Search for Omar).',
-      },
-      {
-        id: 's2-r2',
-        noodlePrompt: 'Eliminate the impossible to isolate the root cause.',
-        scenarioTitle: '2:00 PM Latency Spike',
-        scenarioBody:
-          'API latency spiked at 2:00 PM. Only one component caused it: Cache, Database, or CDN.\n• Static images (CDN) stayed fast at 20ms.\n• Requests that bypassed the Cache were still slow.',
-        question: 'Which component caused the spike?',
-        options: [
-          { id: 'a', label: 'Cache' },
-          { id: 'b', label: 'Database' },
-          { id: 'c', label: 'CDN' },
-        ],
-        correctOptionId: 'b',
-        explanation:
-          'Fast images rule out the CDN. Slow cache-bypassed requests rule out the Cache. Only the Database remains.',
-      },
-      {
-        id: 's2-r3',
-        noodlePrompt: 'Trace the dependency chain carefully.',
-        scenarioTitle: 'Launch Sequence',
-        scenarioBody:
-          'Four tasks must run one after another: Audit, Migrate, Deploy, Announce.\n• Migrate must happen immediately after Audit.\n• Announce must be last.\n• Deploy cannot be first.',
-        question: 'Which task MUST run second?',
-        options: [
-          { id: 'a', label: 'Migrate' },
-          { id: 'b', label: 'Deploy' },
-          { id: 'c', label: 'Audit' },
-        ],
-        correctOptionId: 'a',
-        explanation:
-          'Announce is 4th. Since Migrate immediately follows Audit and Deploy cannot be 1st, the only valid order is Audit → Migrate → Deploy → Announce.',
-      },
-    ],
-  },
+  // Stage 2 is powered by the interactive Echo memory game (`src/games/echo/`).
 
   3: {
     stageNumber: 3,

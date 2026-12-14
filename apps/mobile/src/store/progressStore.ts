@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 
 import {
@@ -5,6 +6,7 @@ import {
   CompleteStageResponse,
   DiagnosticProfileResponse,
   DiagnosticSubmitPayload,
+  EchoSubmissionApiPayload,
   StatsResponse,
   TimelineResponse,
   ackAchievementsApi,
@@ -15,6 +17,93 @@ import {
 } from '@/api/client';
 import { generateUuidV4 } from '@/lib/uuid';
 import { useAuthStore } from '@/store/authStore';
+
+const PENDING_SUBMISSIONS_KEY = 'rewire:pending_stage_submissions:v1';
+
+interface PendingStageSubmission {
+  idempotencyKey: string;
+  stageNumber: number;
+  score: number;
+  circuit?: CircuitSubmissionPayload;
+  echo?: EchoSubmissionApiPayload;
+  createdAt: string;
+}
+
+async function readPendingSubmissions(): Promise<PendingStageSubmission[]> {
+  try {
+    const raw = await AsyncStorage.getItem(PENDING_SUBMISSIONS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as PendingStageSubmission[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function writePendingSubmissions(
+  items: PendingStageSubmission[]
+): Promise<void> {
+  try {
+    if (items.length === 0) {
+      await AsyncStorage.removeItem(PENDING_SUBMISSIONS_KEY);
+    } else {
+      await AsyncStorage.setItem(
+        PENDING_SUBMISSIONS_KEY,
+        JSON.stringify(items.slice(-10))
+      );
+    }
+  } catch {
+    // non-fatal storage error
+  }
+}
+
+async function upsertPendingSubmission(
+  entry: PendingStageSubmission
+): Promise<void> {
+  const existing = await readPendingSubmissions();
+  const filtered = existing.filter(
+    (item) => item.idempotencyKey !== entry.idempotencyKey
+  );
+  filtered.push(entry);
+  await writePendingSubmissions(filtered);
+}
+
+async function removePendingSubmission(idempotencyKey: string): Promise<void> {
+  const existing = await readPendingSubmissions();
+  const next = existing.filter(
+    (item) => item.idempotencyKey !== idempotencyKey
+  );
+  if (next.length !== existing.length) {
+    await writePendingSubmissions(next);
+  }
+}
+
+async function flushPendingSubmissions(token: string): Promise<void> {
+  const pending = await readPendingSubmissions();
+  if (pending.length === 0) return;
+
+  const remaining: PendingStageSubmission[] = [];
+  for (const item of pending) {
+    try {
+      await completeStageApi(
+        token,
+        item.stageNumber,
+        item.score,
+        item.idempotencyKey,
+        item.circuit,
+        false,
+        item.echo
+      );
+    } catch (err) {
+      const status = (err as { status?: number })?.status;
+      // Drop permanently rejected payloads (4xx), keep transient network/5xx errors
+      if (!status || status >= 500) {
+        remaining.push(item);
+      }
+    }
+  }
+  await writePendingSubmissions(remaining);
+}
 
 export interface PendingStageCelebration {
   stageNumber: number;
@@ -43,6 +132,7 @@ interface ProgressState {
     options?: {
       idempotencyKey?: string;
       circuit?: CircuitSubmissionPayload;
+      echo?: EchoSubmissionApiPayload;
     }
   ) => Promise<CompleteStageResponse>;
   skipStage: (stageNumber: number) => Promise<CompleteStageResponse>;
@@ -95,6 +185,7 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
 
     timelineInFlight = (async () => {
       try {
+        await flushPendingSubmissions(token);
         const timeline = await fetchTimelineApi(token);
         useAuthStore.getState().syncUserMetrics({
           clarityPoints: timeline.clarity_points,
@@ -144,6 +235,17 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
     if (!token) throw new Error('Not authenticated');
 
     const idempotencyKey = options?.idempotencyKey ?? generateUuidV4();
+    if (score > 0) {
+      await upsertPendingSubmission({
+        idempotencyKey,
+        stageNumber,
+        score,
+        circuit: options?.circuit,
+        echo: options?.echo,
+        createdAt: new Date().toISOString(),
+      });
+    }
+
     set({ loading: true, error: null });
     try {
       const result = await completeStageApi(
@@ -151,8 +253,11 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
         stageNumber,
         score,
         idempotencyKey,
-        options?.circuit
+        options?.circuit,
+        false,
+        options?.echo
       );
+      await removePendingSubmission(idempotencyKey);
       useAuthStore.getState().syncUserMetrics({
         clarityPoints: result.total_clarity_points,
         streakDays: result.streak_days,
@@ -177,6 +282,10 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
       });
       return result;
     } catch (err) {
+      const status = (err as { status?: number })?.status;
+      if (status && status >= 400 && status < 500) {
+        await removePendingSubmission(idempotencyKey);
+      }
       const message =
         err instanceof Error ? err.message : 'Failed to record stage attempt';
       set({ loading: false, error: message });

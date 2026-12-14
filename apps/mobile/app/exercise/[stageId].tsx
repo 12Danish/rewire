@@ -13,6 +13,11 @@ import {
   CircuitGameScreen,
 } from '@/games/circuit';
 import {
+  EchoCompletionResult,
+  EchoGameScreen,
+  toEchoSubmissionPayload,
+} from '@/games/echo';
+import {
   formatElapsedClock,
   StageCompletionContract,
 } from '@/games/core';
@@ -34,7 +39,7 @@ export default function ExercisePlayerScreen() {
   const { stageId } = useLocalSearchParams<{ stageId: string }>();
   const stageNumber = Number(stageId) || 1;
 
-  const exerciseSet = EXERCISE_CATALOG[stageNumber] ?? EXERCISE_CATALOG[2];
+  const exerciseSet = EXERCISE_CATALOG[stageNumber] ?? EXERCISE_CATALOG[3];
   const timeline = useProgressStore((s) => s.timeline);
   const completeStage = useProgressStore((s) => s.completeStage);
   const skipStage = useProgressStore((s) => s.skipStage);
@@ -52,6 +57,14 @@ export default function ExercisePlayerScreen() {
     sessionId: string;
     moveCount: number;
     elapsedMs: number;
+  } | null>(null);
+  const [echoSummary, setEchoSummary] = useState<{
+    sessionId: string;
+    successfulRounds: number;
+    totalRounds: number;
+    longestSequence: number;
+    recallAccuracyPct: number;
+    isProvisional: boolean;
   } | null>(null);
   const [result, setResult] = useState<CompleteStageResponse | null>(null);
   const ackedRunRef = useRef<string | null>(null);
@@ -111,8 +124,65 @@ export default function ExercisePlayerScreen() {
     setCorrectCount(0);
     setCombo(0);
     setCircuitSummary(null);
+    setEchoSummary(null);
     setResult(null);
     setRetryKey((k) => k + 1);
+  };
+
+  const handleEchoComplete = async (echoRes: EchoCompletionResult) => {
+    setEchoSummary({
+      sessionId: echoRes.sessionId,
+      successfulRounds: echoRes.outcome.successfulRounds,
+      totalRounds: echoRes.outcome.totalRounds,
+      longestSequence: echoRes.outcome.longestSequence,
+      recallAccuracyPct: echoRes.outcome.recallAccuracyPct,
+      isProvisional: false,
+    });
+    try {
+      const completion = await completeStage(
+        2,
+        echoRes.outcome.normalizedScore,
+        {
+          idempotencyKey: echoRes.sessionId,
+          echo: toEchoSubmissionPayload(echoRes),
+        }
+      );
+      setResult(completion);
+    } catch {
+      // Offline / tunnel-drop fallback: keep locally saved pending sync & show provisional result
+      const earnedStars = echoRes.outcome.earnedStars;
+      const provisionalXp =
+        earnedStars > 0
+          ? Math.max(
+              40,
+              Math.round(180 * (0.5 + 0.5 * (echoRes.outcome.normalizedScore / 100)))
+            )
+          : 0;
+      setEchoSummary({
+        sessionId: echoRes.sessionId,
+        successfulRounds: echoRes.outcome.successfulRounds,
+        totalRounds: echoRes.outcome.totalRounds,
+        longestSequence: echoRes.outcome.longestSequence,
+        recallAccuracyPct: echoRes.outcome.recallAccuracyPct,
+        isProvisional: earnedStars > 0,
+      });
+      setResult({
+        stage_number: 2,
+        score: echoRes.outcome.normalizedScore,
+        earned_stars: earnedStars,
+        max_stars: 3,
+        points_earned: provisionalXp,
+        cognitive_points_earned: 0,
+        skill_contributions: [],
+        is_replay_without_gain: false,
+        newly_unlocked_achievements: [],
+        total_clarity_points: (timeline?.clarity_points ?? 0) + provisionalXp,
+        streak_days: timeline?.streak_days ?? 0,
+        clarity_score: timeline?.clarity_score ?? 42,
+        mental_power_gain_pct: timeline?.mental_power_gain_pct ?? 8,
+        should_show_paywall: false,
+      });
+    }
   };
 
   const handleSkipStage = async () => {
@@ -154,33 +224,61 @@ export default function ExercisePlayerScreen() {
     const earnedStars = result.earned_stars ?? getStars(result.score);
     const passed = earnedStars > 0;
     const isCircuit = stageNumber === 1;
+    const isEcho = stageNumber === 2;
 
     const headline = isCircuit
       ? 'You made the connection.'
-      : earnedStars === 3
-        ? 'Mind sharpened!'
-        : earnedStars === 2
-          ? 'Solid focus!'
-          : earnedStars === 1
-            ? 'Stage cleared!'
-            : 'No stars earned yet.';
+      : isEcho
+        ? passed
+          ? 'You brought the memory to life.'
+          : 'Every memory starts somewhere.'
+        : earnedStars === 3
+          ? 'Mind sharpened!'
+          : earnedStars === 2
+            ? 'Solid focus!'
+            : earnedStars === 1
+              ? 'Stage cleared!'
+              : 'No stars earned yet.';
 
     const subtitle = isCircuit
       ? 'Every move counted on circuit.'
-      : passed
-        ? `${exerciseSet.title} • ${formatStarLabel(earnedStars)} (${correctCount}/${rounds.length} sharp calls)`
-        : `You got 0/${rounds.length} right on ${exerciseSet.title}. Earn at least 1 star to unlock the next stage.`;
+      : isEcho
+        ? passed
+          ? 'Every thought leaves a trace.'
+          : 'Give it another go.'
+        : passed
+          ? `${exerciseSet.title} • ${formatStarLabel(earnedStars)} (${correctCount}/${rounds.length} sharp calls)`
+          : `You got 0/${rounds.length} right on ${exerciseSet.title}. Earn at least 1 star to unlock the next stage.`;
 
-    const metrics = isCircuit && circuitSummary
-      ? [
-          { label: 'Moves', value: String(circuitSummary.moveCount) },
-          { label: 'Time', value: formatElapsedClock(circuitSummary.elapsedMs) },
-          { label: 'Rating', value: `${earnedStars}/3` },
-        ]
-      : [
-          { label: 'Sharp calls', value: `${correctCount}/${rounds.length}` },
-          { label: 'Rating', value: `${earnedStars}/3` },
-        ];
+    const metrics =
+      isCircuit && circuitSummary
+        ? [
+            { label: 'Moves', value: String(circuitSummary.moveCount) },
+            { label: 'Time', value: formatElapsedClock(circuitSummary.elapsedMs) },
+            { label: 'Rating', value: `${earnedStars}/3` },
+          ]
+        : isEcho && echoSummary
+          ? [
+              {
+                label: 'Echoes restored',
+                value: `${echoSummary.successfulRounds}/${echoSummary.totalRounds}`,
+              },
+              {
+                label: 'Longest path',
+                value:
+                  echoSummary.longestSequence > 0
+                    ? `${echoSummary.longestSequence} nodes`
+                    : '0 nodes',
+              },
+              {
+                label: 'Recall accuracy',
+                value: `${echoSummary.recallAccuracyPct}%`,
+              },
+            ]
+          : [
+              { label: 'Sharp calls', value: `${correctCount}/${rounds.length}` },
+              { label: 'Rating', value: `${earnedStars}/3` },
+            ];
 
     const nextStageNum = stageNumber + 1;
     const nextStageNode = timeline?.stages.find(
@@ -193,11 +291,18 @@ export default function ExercisePlayerScreen() {
       nextStageNode?.status !== 'pro_locked';
 
     const contract: StageCompletionContract = {
-      sessionId: circuitSummary?.sessionId ?? `stage-${stageNumber}-${retryKey}`,
+      sessionId:
+        circuitSummary?.sessionId ??
+        echoSummary?.sessionId ??
+        `stage-${stageNumber}-${retryKey}`,
       stageNumber,
       stageLabel: `STAGE ${String(stageNumber).padStart(2, '0')}`,
-      stageDisplayName: isCircuit ? 'circuit.' : exerciseSet.title,
-      gameType: isCircuit ? 'circuit' : 'deduction',
+      stageDisplayName: isCircuit
+        ? 'circuit.'
+        : isEcho
+          ? 'echo.'
+          : exerciseSet.title,
+      gameType: isCircuit ? 'circuit' : isEcho ? 'echo' : 'first_principles',
       earnedStars,
       maxStars: result.max_stars || 3,
       earnedXp: result.points_earned,
@@ -208,6 +313,7 @@ export default function ExercisePlayerScreen() {
       skillContributions: result.skill_contributions ?? [],
       isReplayWithoutGain: result.is_replay_without_gain,
       newlyUnlockedAchievements: result.newly_unlocked_achievements ?? [],
+      isProvisional: echoSummary?.isProvisional ?? false,
       shouldShowPaywall: result.should_show_paywall,
       mentalPowerGainPct: result.mental_power_gain_pct,
       nextStageAvailable: canAdvanceDirectly,
@@ -249,6 +355,20 @@ export default function ExercisePlayerScreen() {
         onExit={() => router.replace('/(main)/home')}
         onSkip={handleSkipStage}
         onComplete={handleCircuitComplete}
+        submitting={loading}
+        error={error}
+      />
+    );
+  }
+
+  if (stageNumber === 2) {
+    return (
+      <EchoGameScreen
+        key={`stage2-${retryKey}`}
+        challengeIndex={retryKey}
+        onExit={() => router.replace('/(main)/home')}
+        onSkip={handleSkipStage}
+        onComplete={handleEchoComplete}
         submitting={loading}
         error={error}
       />

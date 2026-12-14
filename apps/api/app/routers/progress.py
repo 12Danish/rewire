@@ -40,6 +40,10 @@ from app.services.circuit_validator import (
     CircuitValidationError,
     validate_and_score_circuit,
 )
+from app.services.echo_validator import (
+    EchoValidationError,
+    validate_and_score_echo,
+)
 from app.services.cognitive_catalog import (
     ACHIEVEMENT_SEED,
     COGNITIVE_DIMENSIONS,
@@ -277,6 +281,28 @@ async def complete_stage(
                     detail={"code": exc.code, "message": exc.message},
                 ) from exc
             effective_score = validated.normalized_score
+        elif payload.echo is not None:
+            if stage_number != 2:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail="Echo submission is only valid for Stage 2.",
+                )
+            try:
+                validated_echo = validate_and_score_echo(
+                    challenge_id=payload.echo.challenge_id,
+                    config_version=payload.echo.config_version,
+                    submitted_rounds=[
+                        (r.round_index, list(r.recalled_nodes))
+                        for r in payload.echo.rounds
+                    ],
+                    elapsed_ms=payload.echo.elapsed_ms,
+                )
+            except EchoValidationError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail={"code": exc.code, "message": exc.message},
+                ) from exc
+            effective_score = validated_echo.normalized_score
 
         try:
             outcome = await record_stage_completion(

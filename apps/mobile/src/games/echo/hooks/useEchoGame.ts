@@ -83,6 +83,9 @@ export function useEchoGame({
   const stateRef = useRef(gameState);
   stateRef.current = gameState;
 
+  const sessionCtrlRef = useRef(sessionCtrl);
+  sessionCtrlRef.current = sessionCtrl;
+
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
@@ -121,21 +124,21 @@ export function useEchoGame({
       cancelAnimation(dissolveProgress);
       setTravelMeta(null);
       gameAudio.stopEvent('echo_dissolve', 120);
-      sessionCtrl.pause();
+      sessionCtrlRef.current.pause();
       setGameState((prev) => {
         const next = pauseEchoGame(prev);
         stateRef.current = next;
         return next;
       });
     } else {
-      sessionCtrl.resume();
+      sessionCtrlRef.current.resume();
       setGameState((prev) => {
         const next = resumeEchoGame(prev);
         stateRef.current = next;
         return next;
       });
     }
-  }, [clearScheduledTimers, segmentProgress, dissolveProgress, sessionCtrl]);
+  }, [clearScheduledTimers, segmentProgress, dissolveProgress]);
 
   // AppState background/inactive interruption handler
   useEffect(() => {
@@ -361,10 +364,10 @@ export function useEchoGame({
     if (phase === 'completing_stage') {
       setTravelMeta(null);
       const outcome = gameState.stageOutcome;
-      const completionGuard = sessionCtrl.beginCompletion();
+      const completionGuard = sessionCtrlRef.current.beginCompletion();
       if (!completionGuard.accepted || !outcome) return;
 
-      sessionCtrl.finalizeCompletion();
+      sessionCtrlRef.current.finalizeCompletion();
       setGameState((prev) => {
         const next = finalizeEchoStage(prev);
         stateRef.current = next;
@@ -395,7 +398,6 @@ export function useEchoGame({
     playNodePitch,
     segmentProgress,
     dissolveProgress,
-    sessionCtrl,
   ]);
 
   const handleSelectNode = useCallback(
@@ -413,7 +415,7 @@ export function useEchoGame({
           gameHaptics.trigger('selection', reducedMotion);
           if (!echoTutorialDone) {
             void markEchoTutorialDone();
-            sessionCtrl.dismissTutorial();
+            sessionCtrlRef.current.dismissTutorial();
           }
         } else {
           gameHaptics.trigger('light_impact', reducedMotion);
@@ -426,7 +428,7 @@ export function useEchoGame({
         gameHaptics.trigger('success', reducedMotion);
         if (!echoTutorialDone) {
           void markEchoTutorialDone();
-          sessionCtrl.dismissTutorial();
+          sessionCtrlRef.current.dismissTutorial();
         }
         // Let the final melody note land crisply before the warm chord swells
         schedule(() => {
@@ -445,7 +447,6 @@ export function useEchoGame({
       reducedMotion,
       echoTutorialDone,
       markEchoTutorialDone,
-      sessionCtrl,
       schedule,
     ]
   );
@@ -457,13 +458,13 @@ export function useEchoGame({
     setTravelMeta(null);
     gameAudio.stopEvent('echo_dissolve', 100);
     gameAudio.stopEvent('echo_complete', 100);
-    sessionCtrl.abandon();
+    sessionCtrlRef.current.abandon();
     setGameState((prev) => {
       const next = abandonEchoGame(prev);
       stateRef.current = next;
       return next;
     });
-  }, [clearScheduledTimers, segmentProgress, dissolveProgress, sessionCtrl]);
+  }, [clearScheduledTimers, segmentProgress, dissolveProgress]);
 
   const activeTravel: ActiveTravelSegment | null = useMemo(() => {
     if (!travelMeta) return null;

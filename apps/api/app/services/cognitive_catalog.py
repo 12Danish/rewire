@@ -142,20 +142,20 @@ EXERCISE_METADATA_SEED: tuple[ExerciseMetaSpec, ...] = (
         metadata_version=1,
         scoring_version=SCORING_VERSION,
     ),
-    # Stage 2: Constraint Deduction Matrix (multi-clue logic grids & truth-teller puzzles)
+    # Stage 2: echo. (spatial sequence memory & multisensory constellation tracing)
     ExerciseMetaSpec(
-        exercise_id="deduction_001",
+        exercise_id="echo_001",
         chapter_id="chapter_01",
         stage_number=2,
-        title="Constraint Deduction Matrix",
+        title="echo.",
         difficulty="easy",
         max_stars=3,
         base_cognitive_points=100,
         cognitive_weights={
-            "logical_reasoning": 0.45,
-            "problem_solving": 0.20,
-            "focus_attention": 0.10,
-            "working_memory": 0.25,
+            "logical_reasoning": 0.15,
+            "problem_solving": 0.10,
+            "focus_attention": 0.30,
+            "working_memory": 0.45,
             "critical_thinking": 0.00,
             "creative_thinking": 0.00,
         },
@@ -232,6 +232,7 @@ EXERCISE_BY_STAGE: dict[int, ExerciseMetaSpec] = {
 }
 LEGACY_EXERCISE_ID_ALIASES: dict[str, str] = {
     "signal_001": "circuit_001",
+    "deduction_001": "echo_001",
 }
 EXERCISE_BY_ID: dict[str, ExerciseMetaSpec] = {
     s.exercise_id: s for s in EXERCISE_METADATA_SEED

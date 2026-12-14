@@ -49,11 +49,24 @@ class CircuitSubmissionIn(BaseModel):
     elapsed_ms: int = Field(ge=0, le=3_600_000)
 
 
+class EchoRoundSubmissionIn(BaseModel):
+    round_index: int = Field(ge=0, le=10)
+    recalled_nodes: list[str] = Field(..., min_length=1, max_length=12)
+
+
+class EchoSubmissionIn(BaseModel):
+    challenge_id: str = Field(..., min_length=1, max_length=64)
+    config_version: int = Field(default=1, ge=1, le=20)
+    elapsed_ms: int = Field(ge=0, le=3_600_000)
+    rounds: list[EchoRoundSubmissionIn] = Field(..., min_length=1, max_length=10)
+
+
 class CompleteStagePayload(BaseModel):
     score: int = Field(default=85, ge=0, le=100)
     idempotency_key: str | None = Field(default=None, max_length=128)
     tz: str | None = Field(default=None, max_length=64)
     circuit: CircuitSubmissionIn | None = None
+    echo: EchoSubmissionIn | None = None
     skipped: bool = False
 
 
