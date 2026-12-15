@@ -33,6 +33,50 @@ Payments use Stripe **test mode**, so no real money is taken.
 
 Games run on the phone. The API checks the submitted moves and works out the score, so results can't simply be made up.
 
+## How skill scores are calculated
+
+The Stats page scores six skills from 0 to 100. Each score is a weighted average of your **starting point** and your **best result in every game that trains that skill**:
+
+```text
+         0.45 × start  +  Σ (weight × difficulty × result)
+score = ──────────────────────────────────────────────────
+              0.45  +  Σ (weight × difficulty)
+```
+
+**Result** is your best stars ÷ 3 × 100, so 3 stars is 100 and 1 star is about 33. Replays count only when they beat your best.
+
+**Start** comes from the opening questions. It begins at 54 and adds two adjustments, kept between 28 and 68:
+
+| How often do you use AI? | | Facing a blank page? | |
+|---|---:|---|---:|
+| Almost everything | −16 | Instant prompt | −10 |
+| Several times a day | −10 | Ask for an outline | −6 |
+| A few times a week | −4 | Rough notes first | 0 |
+| Rarely | +4 | I write it myself | +6 |
+
+The skills you call rustiest start 8 points lower: *spotting weak reasoning* lowers Focus and Critical Thinking, *step-by-step deduction* lowers Reasoning and Problem Solving, and *original synthesis* lowers Creativity. Anyone who hasn't answered yet starts at 42.
+
+**Weight** is how much a game trains each skill, and **difficulty** makes harder games count for more:
+
+| Game | Difficulty | Reasoning | Problem Solving | Focus | Memory | Critical Thinking | Creativity |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| circuit. | 1.00 | 0.25 | 0.35 | 0.10 | 0.20 | 0 | 0.10 |
+| echo. | 1.25 | 0.15 | 0.10 | 0.30 | 0.45 | 0 | 0 |
+| impulse. | 1.50 | 0.10 | 0.35 | 0 | 0 | 0.20 | 0.35 |
+| Steelman. | 1.75 | 0.20 | 0 | 0.15 | 0 | 0.50 | 0.15 |
+| Consequences. | 1.75 | 0.25 | 0.35 | 0 | 0 | 0.25 | 0.15 |
+
+**Example:** you start at 38 and earn 3 stars in both circuit. and echo. Your Memory score is (0.45 × 38 + 0.20 × 100 + 0.5625 × 100) ÷ (0.45 + 0.20 + 0.5625) = **77**.
+
+Good to know:
+
+- The 0.45 is how much the starting point counts. It matters less with each game you complete, so one good game can't push a skill to 100.
+- A skill no completed game has trained is marked **Starting point**. Critical Thinking stays there for now, because only stages 3–5 train it and they aren't playable yet.
+- **Since start** compares with your starting point. **This week** compares with your scores at the end of last week.
+- A first result below your starting point can lower a score. Replaying a game never does.
+
+The weights are our own design choices, not clinically tested. The scores show progress in rewire. and are not an IQ test or medical assessment. The code is in `apps/api/app/services/scoring.py` and `cognitive_catalog.py`.
+
 ## Run it locally
 
 You need Node 22 or later, Python 3.12 and Docker.

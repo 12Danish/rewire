@@ -86,7 +86,7 @@ export function CognitiveRadarCard({ profile }: CognitiveRadarCardProps) {
   const outerR = Math.max(54, Math.min(cx - sideLabelReserve, cy - 36));
 
   const currentPoints = dims.map((d, idx) => {
-    if (!d.assessed || d.current_score === null) return null;
+    if (d.current_score === null) return null;
     return polarPoint(cx, cy, (d.current_score / 100) * outerR, idx);
   });
 
@@ -107,8 +107,8 @@ export function CognitiveRadarCard({ profile }: CognitiveRadarCardProps) {
     .map(
       (d) =>
         `${d.name}: ${
-          d.assessed && d.current_score !== null
-            ? `${Math.round(d.current_score)} out of 100`
+          d.current_score !== null
+            ? `${Math.round(d.current_score)} out of 100${d.assessed ? '' : ', starting point'}`
             : `Assessing (${d.exercise_count} of ${d.min_exercises})`
         }`
     )
@@ -290,7 +290,7 @@ export function CognitiveRadarCard({ profile }: CognitiveRadarCardProps) {
                 ) : null
               )}
 
-              {/* Current Vertex Dots (or hollow ring if unassessed) */}
+              {/* Current Vertex Dots (hollow while still at the starting point) */}
               {dims.map((d, idx) => {
                 const pt = currentPoints[idx];
                 const isSelected = selectedDim === d.dimension;
@@ -315,8 +315,8 @@ export function CognitiveRadarCard({ profile }: CognitiveRadarCardProps) {
                     cx={pt.x}
                     cy={pt.y}
                     r={isSelected ? 6.5 : 4.8}
-                    fill={colors.brand.cobalt}
-                    stroke={colors.background.surface}
+                    fill={d.assessed ? colors.brand.cobalt : colors.background.surface}
+                    stroke={d.assessed ? colors.background.surface : colors.brand.cobalt}
                     strokeWidth={1.8}
                   />
                 );
@@ -417,7 +417,7 @@ export function CognitiveRadarCard({ profile }: CognitiveRadarCardProps) {
               <View style={styles.legendItem}>
                 <View style={styles.legendDotAssessing} />
                 <AppText variant="caption" tone="muted">
-                  Assessing ({profile.assessed_count}/{profile.total_dimensions})
+                  Starting point
                 </AppText>
               </View>
             ) : null}
@@ -449,7 +449,7 @@ export function CognitiveRadarCard({ profile }: CognitiveRadarCardProps) {
                 <AppText variant="button" tone="cobalt">
                   {selectedStat.name}
                 </AppText>
-                {selectedStat.assessed && selectedStat.current_score !== null ? (
+                {selectedStat.current_score !== null ? (
                   <AppText variant="button" tone="primary" style={styles.tabular}>
                     {Math.round(selectedStat.current_score)} / 100
                   </AppText>
@@ -463,6 +463,12 @@ export function CognitiveRadarCard({ profile }: CognitiveRadarCardProps) {
               <AppText variant="caption" tone="secondary">
                 {selectedStat.description}
               </AppText>
+              {!selectedStat.assessed && selectedStat.current_score !== null ? (
+                <AppText variant="caption" tone="muted">
+                  Your starting point. It moves once you complete a game that
+                  trains this skill.
+                </AppText>
+              ) : null}
               {selectedStat.assessed && selectedStat.current_score !== null ? (
                 (() => {
                   const compVal =
@@ -554,13 +560,17 @@ export function CognitiveRadarCard({ profile }: CognitiveRadarCardProps) {
                           >
                             {delta > 0 ? `+${delta} pts` : `${delta} pts`}
                           </AppText>
+                        ) : !d.assessed && d.current_score !== null ? (
+                          <AppText variant="caption" tone="muted">
+                            Starting point
+                          </AppText>
                         ) : null}
                         <AppText
                           variant="caption"
                           tone={d.assessed ? 'cobalt' : 'muted'}
                           style={styles.tabular}
                         >
-                          {d.assessed && d.current_score !== null
+                          {d.current_score !== null
                             ? `${Math.round(d.current_score)}/100`
                             : `Assessing ${d.exercise_count}/${d.min_exercises}`}
                         </AppText>
@@ -568,7 +578,7 @@ export function CognitiveRadarCard({ profile }: CognitiveRadarCardProps) {
                     </View>
                     <ProgressBar
                       progress={
-                        d.assessed && d.current_score !== null
+                        d.current_score !== null
                           ? d.current_score / 100
                           : d.exercise_count / Math.max(1, d.min_exercises)
                       }

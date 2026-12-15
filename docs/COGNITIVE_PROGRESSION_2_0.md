@@ -60,15 +60,15 @@ Migration `0002_cognitive_progression_2_0` (`apps/api/alembic/versions/0002_cogn
 
 | Stage | Exercise ID | Difficulty (Mult.) | Logical Reasoning | Problem Solving | Focus & Attention | Working Memory | Critical Thinking | Creative Thinking |
 |---:|---|---|---:|---:|---:|---:|---:|---:|
-| 1 | `signal_001` | `beginner` (1.00) | 0.00 | 0.00 | 0.65 | 0.20 | 0.15 | 0.00 |
-| 2 | `deduction_001` | `easy` (1.25) | 0.45 | 0.20 | 0.10 | 0.25 | 0.00 | 0.00 |
+| 1 | `circuit_001` | `beginner` (1.00) | 0.25 | 0.35 | 0.10 | 0.20 | 0.00 | 0.10 |
+| 2 | `echo_001` | `easy` (1.25) | 0.15 | 0.10 | 0.30 | 0.45 | 0.00 | 0.00 |
 | 3 | `first_principles_001` | `medium` (1.50) | 0.10 | 0.35 | 0.00 | 0.00 | 0.20 | 0.35 |
 | 4 | `steelman_001` | `hard` (1.75) | 0.20 | 0.00 | 0.15 | 0.00 | 0.50 | 0.15 |
 | 5 | `consequences_001` | `hard` (1.75) | 0.25 | 0.35 | 0.00 | 0.00 | 0.25 | 0.15 |
 
 ### Chapter 1 Coverage & Confidence Smoothing
 To give immediate visual signal after early stages while preventing a single beginner exercise from inflating a dimension to 100%, scoring uses **Bayesian confidence smoothing** (`min_exercises >= 1`, `min_exposure >= 0.10`, `prior_exposure = 0.45`):
-- **Untouched dimensions (`exposure = 0`)**: stay honestly `Assessing` (`None`) until an exercise actually engages them.
+- **Untouched dimensions (`exposure = 0`)**: show the starting point, labelled as such, until an exercise engages them.
 - **After Stages 1–3**: all **6 dimensions** activate (`50` to `63` for 3-star scores), so the user immediately sees a full Cognitive Profile polygon instead of a blank chart.
 - **Full Chapter 1 (Stages 1–5)**: all 6 dimensions are assessed, with `working_memory` (`2` exercises, `0.5125` exposure) cleanly weighted lower than heavily trained dimensions like `critical_thinking` (`4` exercises, `1.7625` exposure).
 
@@ -84,10 +84,10 @@ To give immediate visual signal after early stages while preventing a single beg
   - `dimension_points[d] = total_points * cognitive_weights[d]`
 - **Incremental replay protection**:
   - Points ledger receives only `max(0, candidate_total - previous_best_total)` split by `cognitive_weights`. Repeating a stage with equal or lower stars yields `0` additional cognitive points.
-- **Confidence-smoothed normalized proficiency (`0..100`)**:
-  - `proficiency[d] = 100 * sum(w_i,d * mult_i * best_perf_i) / (sum(w_i,d * mult_i) + 0.45)` across unique completed exercises with `best_stars > 0`, activated once `exercise_count >= 1` and `exposure >= 0.10`.
+- **Skill score (`0..100`)**: the README section "How skill scores are calculated" is the current reference.
+  - `score[d] = (0.45 * start[d] + 100 * sum(w_i,d * mult_i * best_perf_i)) / (0.45 + sum(w_i,d * mult_i))` across unique completed exercises with `best_stars > 0`. Marked assessed once `exercise_count >= 1` and `exposure >= 0.10`.
 - **Historical snapshots**:
-  - `baseline`: immutable first passing snapshot per dimension (`Since start`), preserving initial dimension values as later stages unlock new dimensions.
+  - `baseline`: the starting point from the opening questions (`Since start`).
   - `previous_week`: as-of proficiency computed strictly from best performances on or before `today - 7 days` in the user's timezone (`reconstruct_best_records_as_of`), preventing future-attempt leakage.
 - **Canonical streaks**:
   - Counts consecutive local calendar days with at least one `stage_attempts` row in `user.timezone_name` (active if checked in today or yesterday). Multiple workouts on the same day increment workouts/XP without double-counting streak days.

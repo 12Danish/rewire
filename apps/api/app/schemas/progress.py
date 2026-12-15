@@ -135,7 +135,8 @@ class CognitiveProfilePayload(BaseModel):
     has_baseline: bool = False
     insight: str | None = None
     tooltip: str = (
-        "Your cognitive profile reflects your performance across Rewire exercises. "
+        "Each skill starts from your answers to the opening questions, then moves with your best "
+        "results in the games that train it. "
         "It is not an IQ test or clinical assessment."
     )
     dimensions: list[CognitiveDimensionStat]

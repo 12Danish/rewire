@@ -50,15 +50,17 @@ from app.services.cognitive_catalog import (
     DIMENSION_META,
     EXERCISE_BY_ID,
     EXERCISE_BY_STAGE,
+    PROFILE_VERSION,
     SCORING_VERSION,
 )
 from app.services.progression import (
     STAGE_CATALOG,
     ensure_previous_week_snapshot,
-    maybe_create_or_update_baseline,
+    load_starting_scores,
     record_stage_completion,
     record_stage_skip,
     seed_reference_tables,
+    upsert_baseline_snapshot,
     upsert_current_snapshot,
 )
 from app.services.scoring import (
@@ -507,6 +509,7 @@ async def get_stats(
             best_rows.append(row)
         await db.flush()
 
+    starting_scores = await load_starting_scores(db, current_user.id)
     profile = compute_proficiency_profile(
         [
             BestPerfInput(
@@ -518,6 +521,7 @@ async def get_stats(
             for b in best_rows
         ],
         EXERCISE_BY_ID,
+        starting_scores,
     )
 
     ledger_res = await db.execute(
@@ -533,23 +537,17 @@ async def get_stats(
 
     now = datetime.now(timezone.utc)
     weekly_snap = await ensure_previous_week_snapshot(
-        db, current_user, passing_attempts, effective_tz, now
+        db, current_user, passing_attempts, starting_scores, effective_tz, now
     )
     await upsert_current_snapshot(db, current_user, profile, tp_totals, now)
-    baseline_snap = await maybe_create_or_update_baseline(
-        db, current_user, best_rows, profile, tp_totals, now, source="computed"
-    )
+    await upsert_baseline_snapshot(db, current_user, starting_scores, now)
 
     completed_stages = {b.stage_number for b in best_rows if b.best_stars > 0}
     chapter1_completed = len(completed_stages.intersection({1, 2, 3, 4, 5}))
     chapter1_total = len(STAGE_CATALOG)
     chapter1_done = {1, 2, 3, 4, 5}.issubset(completed_stages)
 
-    assessed_scores = [
-        int(round(profile.scores_map[d]))
-        for d in COGNITIVE_DIMENSIONS
-        if profile.scores_map.get(d) is not None
-    ]
+    assessed_scores = profile.assessed_scores
     eval_ctx = AchievementEvalContext(
         workouts_completed=len(passing_attempts),
         chapter1_completed=chapter1_done,
@@ -569,14 +567,9 @@ async def get_stats(
     await db.commit()
 
     weekly_scores = weekly_snap.scores if weekly_snap else None
-    baseline_scores = baseline_snap.scores if baseline_snap else None
     has_weekly_comparison = bool(
         weekly_scores
         and any(weekly_scores.get(d) is not None for d in COGNITIVE_DIMENSIONS)
-    )
-    has_baseline = bool(
-        baseline_scores
-        and any(baseline_scores.get(d) is not None for d in COGNITIVE_DIMENSIONS)
     )
 
     dimension_stats: list[CognitiveDimensionStat] = []
@@ -593,9 +586,7 @@ async def get_stats(
                 previous_week_score=(
                     weekly_scores.get(dim) if weekly_scores else None
                 ),
-                baseline_score=(
-                    baseline_scores.get(dim) if baseline_scores else None
-                ),
+                baseline_score=starting_scores[dim],
                 assessed=dp.assessed,
                 exercise_count=dp.exercise_count,
                 min_exercises=dp.min_exercises,
@@ -671,13 +662,13 @@ async def get_stats(
         week_total_xp=streak_summary.week_total_xp,
         streak_strip=week_points,
         cognitive_profile=CognitiveProfilePayload(
-            scoring_version=SCORING_VERSION,
+            scoring_version=PROFILE_VERSION,
             assessed_count=profile.assessed_count,
             total_dimensions=len(COGNITIVE_DIMENSIONS),
             chapter1_completed=chapter1_completed,
             chapter1_total=chapter1_total,
             has_weekly_comparison=has_weekly_comparison,
-            has_baseline=has_baseline,
+            has_baseline=True,
             insight=insight,
             dimensions=dimension_stats,
         ),

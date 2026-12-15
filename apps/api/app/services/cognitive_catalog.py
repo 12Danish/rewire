@@ -1,6 +1,9 @@
 from dataclasses import dataclass
 
 SCORING_VERSION = 1
+# Version of the skill score formula. Saved snapshots from an older formula are
+# ignored and rebuilt, so scores are only ever compared like for like.
+PROFILE_VERSION = 2
 
 COGNITIVE_DIMENSIONS: tuple[str, ...] = (
     "logical_reasoning",
@@ -73,10 +76,20 @@ class CoverageConfig:
     min_exercises: int = 1
     min_exposure: float = 0.10
     min_weight: float = 0.10
-    prior_exposure: float = 0.45
+    prior_exposure: float = 0.45  # how much evidence the starting point counts as
 
 
 DEFAULT_COVERAGE_CONFIG = CoverageConfig()
+
+# Used when someone hasn't answered the starting questions yet
+DEFAULT_STARTING_SCORE = 42
+# Skills covered by the area a person says feels rustiest start this much lower
+RUSTY_SKILL_PENALTY = 8
+RUSTY_SKILLS: dict[str, tuple[str, ...]] = {
+    "focus": ("focus_attention", "critical_thinking"),
+    "logic": ("logical_reasoning", "problem_solving"),
+    "synthesis": ("creative_thinking",),
+}
 
 
 @dataclass(frozen=True)

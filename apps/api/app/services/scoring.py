@@ -4,9 +4,12 @@ from app.services.cognitive_catalog import (
     COGNITIVE_DIMENSIONS,
     CoverageConfig,
     DEFAULT_COVERAGE_CONFIG,
+    DEFAULT_STARTING_SCORE,
     DIFFICULTY_MULTIPLIERS,
     DIMENSION_META,
     ExerciseMetaSpec,
+    RUSTY_SKILL_PENALTY,
+    RUSTY_SKILLS,
 )
 
 
@@ -24,8 +27,7 @@ class DimensionProficiency:
     name: str
     short_label: str
     description: str
-    score: float | None
-    raw_score: float | None
+    score: float
     assessed: bool
     exercise_count: int
     min_exercises: int
@@ -36,9 +38,14 @@ class DimensionProficiency:
 @dataclass(frozen=True)
 class ProficiencyProfile:
     dimensions: dict[str, DimensionProficiency]
-    scores_map: dict[str, float | None]
+    scores_map: dict[str, float]
     coverage_map: dict[str, dict]
     assessed_count: int
+
+    @property
+    def assessed_scores(self) -> list[int]:
+        """Scores backed by at least one completed exercise."""
+        return [round(d.score) for d in self.dimensions.values() if d.assessed]
 
 
 def score_to_stars(score: int, max_stars: int = 3) -> int:
@@ -103,11 +110,33 @@ def compute_incremental_delta(
     return delta_total, delta_by_dimension
 
 
+def compute_starting_scores(
+    baseline_score: int | None, weakest_pillar: str | None
+) -> dict[str, float]:
+    """Starting score per skill, from the answers to the starting questions."""
+    base = DEFAULT_STARTING_SCORE if baseline_score is None else baseline_score
+    rusty = RUSTY_SKILLS.get(weakest_pillar or "", ())
+    return {
+        dim: float(max(0, min(100, base - (RUSTY_SKILL_PENALTY if dim in rusty else 0))))
+        for dim in COGNITIVE_DIMENSIONS
+    }
+
+
 def compute_proficiency_profile(
     best_records: list[BestPerfInput],
     metadata_by_id: dict[str, ExerciseMetaSpec],
+    starting_scores: dict[str, float],
     coverage_config: CoverageConfig = DEFAULT_COVERAGE_CONFIG,
 ) -> ProficiencyProfile:
+    """
+    Each skill is a weighted average of its starting point and the best result on
+    every completed exercise that trains it:
+
+        (prior * start + sum(weight * difficulty * 100 * stars / max_stars))
+        / (prior + sum(weight * difficulty))
+
+    With no relevant exercise the score is the starting point and `assessed` is False.
+    """
     # Deduplicate by unique exercise_id keeping best normalized performance
     deduped: dict[str, tuple[BestPerfInput, float, float, ExerciseMetaSpec]] = {}
     for rec in best_records:
@@ -138,7 +167,7 @@ def compute_proficiency_profile(
             deduped[rec.exercise_id] = (rec, perf_ratio, diff_mult, meta)
 
     dimensions: dict[str, DimensionProficiency] = {}
-    scores_map: dict[str, float | None] = {}
+    scores_map: dict[str, float] = {}
     coverage_map: dict[str, dict] = {}
     assessed_count = 0
 
@@ -158,20 +187,17 @@ def compute_proficiency_profile(
                 exercise_count += 1
 
         exposure = round(denominator, 4)
-        if denominator > 0.0:
-            denom_with_prior = denominator + max(0.0, coverage_config.prior_exposure)
-            raw_val = 100.0 * (numerator / denom_with_prior)
-            raw_clamped = max(0.0, min(100.0, raw_val))
-            raw_score: float | None = round(raw_clamped, 2)
-        else:
-            raw_score = None
+        start = starting_scores[dim]
+        prior = max(0.0, coverage_config.prior_exposure)
+        total = denominator + prior
+        blended = (100.0 * numerator + prior * start) / total if total > 0.0 else start
+        score = round(max(0.0, min(100.0, blended)), 1)
 
         assessed = (
             denominator > 0.0
             and exercise_count >= coverage_config.min_exercises
             and exposure + 1e-9 >= coverage_config.min_exposure
         )
-        display_score = round(raw_score, 1) if (assessed and raw_score is not None) else None
         if assessed:
             assessed_count += 1
 
@@ -180,22 +206,21 @@ def compute_proficiency_profile(
             name=meta_info.name,
             short_label=meta_info.short_label,
             description=meta_info.description,
-            score=display_score,
-            raw_score=raw_score,
+            score=score,
             assessed=assessed,
             exercise_count=exercise_count,
             min_exercises=coverage_config.min_exercises,
             exposure=exposure,
             min_exposure=coverage_config.min_exposure,
         )
-        scores_map[dim] = display_score
+        scores_map[dim] = score
         coverage_map[dim] = {
             "assessed": assessed,
             "exercise_count": exercise_count,
             "min_exercises": coverage_config.min_exercises,
             "exposure": exposure,
             "min_exposure": coverage_config.min_exposure,
-            "raw_score": raw_score,
+            "starting_score": start,
         }
 
     return ProficiencyProfile(
@@ -214,7 +239,7 @@ def generate_cognitive_insight(
     assessed_dims = [
         (d, current_scores[d])
         for d in COGNITIVE_DIMENSIONS
-        if current_scores.get(d) is not None
+        if coverage_map[d]["assessed"]
     ]
     if not assessed_dims:
         return None
@@ -234,11 +259,11 @@ def generate_cognitive_insight(
             label = DIMENSION_META[best_gain_dim].short_label
             return f"Your {label} score improved by +{round(best_gain)} points compared to your earlier snapshot."
 
-    # Next check unassessed dimensions needing additional evidence
-    unassessed = [d for d in COGNITIVE_DIMENSIONS if current_scores.get(d) is None]
+    # Next point out a skill no completed exercise has trained yet
+    unassessed = [d for d in COGNITIVE_DIMENSIONS if not coverage_map[d]["assessed"]]
     if unassessed:
         target = DIMENSION_META[unassessed[0]].name
-        return f"Keep training across diverse stages to complete assessment for {target}."
+        return f"{target} stays at your starting point until you complete a game that trains it."
 
     # Otherwise check balance vs strongest skill
     vals = [v for _, v in assessed_dims if v is not None]

@@ -41,7 +41,9 @@ from app.services.scoring import (
     BestPerfInput,
     compute_incremental_delta,
     compute_proficiency_profile,
+    compute_starting_scores,
     compute_training_points,
+    generate_cognitive_insight,
     score_to_stars,
 )
 from app.services.echo_validator import ECHO_CHALLENGE_SPECS
@@ -229,35 +231,32 @@ class CognitiveScoringUnitTests(unittest.TestCase):
 
         # Two exercises touching logical_reasoning & problem_solving activate them with
         # confidence smoothing (numerator / (denominator + 0.45)), while untouched
-        # critical_thinking stays unassessed (None) until an exercise engages it.
+        # critical_thinking stays unassessed at its starting point until an exercise engages it.
+        no_start = dict.fromkeys(COGNITIVE_DIMENSIONS, 0.0)
         bests_two = [
             BestPerfInput("ex_a", best_stars=3, max_stars=3, difficulty="beginner"),
             BestPerfInput("ex_b", best_stars=1, max_stars=2, difficulty="expert"),
         ]
-        partial = compute_proficiency_profile(bests_two, meta_map)
+        partial = compute_proficiency_profile(bests_two, meta_map, no_start)
         lr_partial = partial.dimensions["logical_reasoning"]
         # numerator = 0.4*1*1 + 0.2*2*0.5 = 0.60, denominator = 0.80, prior = 0.45 => 0.60/1.25 = 48.0
-        self.assertAlmostEqual(lr_partial.raw_score or 0.0, 48.0, places=2)
+        self.assertAlmostEqual(lr_partial.score, 48.0, places=1)
         self.assertTrue(lr_partial.assessed)
-        self.assertAlmostEqual(lr_partial.score or 0.0, 48.0, places=1)
         self.assertFalse(partial.dimensions["critical_thinking"].assessed)
-        self.assertIsNone(partial.dimensions["critical_thinking"].raw_score)
-        self.assertIsNone(partial.dimensions["critical_thinking"].score)
+        self.assertEqual(partial.dimensions["critical_thinking"].score, 0.0)
 
         # Explicit strict coverage gate (min_exercises=3, min_exposure=1.0, prior=0.0) holds scores until 3
         strict_cfg = CoverageConfig(min_exercises=3, min_exposure=1.0, prior_exposure=0.0)
-        strict_partial = compute_proficiency_profile(bests_two, meta_map, strict_cfg)
+        strict_partial = compute_proficiency_profile(bests_two, meta_map, no_start, strict_cfg)
         self.assertFalse(strict_partial.dimensions["logical_reasoning"].assessed)
-        self.assertIsNone(strict_partial.dimensions["logical_reasoning"].score)
 
         # Adding 3rd exercise raises numerator=0.60+0.375=0.975, denom=1.175, prior=0.45 => 60.0
         bests_three = bests_two + [
             BestPerfInput("ex_c", best_stars=3, max_stars=3, difficulty="medium"),
         ]
-        full = compute_proficiency_profile(bests_three, meta_map)
+        full = compute_proficiency_profile(bests_three, meta_map, no_start)
         lr_full = full.dimensions["logical_reasoning"]
         self.assertTrue(lr_full.assessed)
-        self.assertIsNotNone(lr_full.score)
         self.assertGreater(lr_full.score or 0.0, lr_partial.score or 0.0)
         self.assertGreaterEqual(lr_full.score or 0.0, 0.0)
         self.assertLessEqual(lr_full.score or 0.0, 100.0)
@@ -266,9 +265,44 @@ class CognitiveScoringUnitTests(unittest.TestCase):
         bests_dup = bests_two + [
             BestPerfInput("ex_a", best_stars=2, max_stars=3, difficulty="beginner"),
         ]
-        dup_prof = compute_proficiency_profile(bests_dup, meta_map)
+        dup_prof = compute_proficiency_profile(bests_dup, meta_map, no_start)
         self.assertEqual(dup_prof.dimensions["logical_reasoning"].exercise_count, 2)
-        self.assertAlmostEqual(dup_prof.dimensions["logical_reasoning"].raw_score or 0.0, 48.0)
+        self.assertAlmostEqual(dup_prof.dimensions["logical_reasoning"].score, 48.0)
+
+    def test_starting_scores_come_from_the_answers(self):
+        start = compute_starting_scores(38, "focus")
+        self.assertEqual(start["focus_attention"], 30.0)
+        self.assertEqual(start["critical_thinking"], 30.0)
+        self.assertEqual(start["working_memory"], 38.0)
+        # No answers yet: a neutral start for every skill
+        self.assertEqual(set(compute_starting_scores(None, None).values()), {42.0})
+
+    def test_starting_point_blends_with_results(self):
+        start = compute_starting_scores(38, "synthesis")
+
+        def scores(*bests):
+            return compute_proficiency_profile(
+                [BestPerfInput(e, s, 3) for e, s in bests], EXERCISE_BY_ID, start
+            )
+
+        self.assertEqual(scores().scores_map, start)
+        self.assertEqual(scores().assessed_scores, [])
+
+        both = scores(("circuit_001", 3), ("echo_001", 3))
+        # README example: (0.45*38 + 0.20*100 + 0.5625*100) / (0.45 + 0.20 + 0.5625)
+        self.assertEqual(both.scores_map["working_memory"], 77.0)
+        self.assertFalse(both.dimensions["critical_thinking"].assessed)
+        self.assertEqual(both.scores_map["critical_thinking"], 38.0)
+        # Starting points never count towards the "all six skills" achievement
+        self.assertEqual(len(both.assessed_scores), 5)
+        insight = generate_cognitive_insight(both.scores_map, None, both.coverage_map)
+        self.assertIn("Critical Thinking stays at your starting point", insight or "")
+
+        # More stars on the same game never lowers a score
+        one, two, three = (
+            scores(("circuit_001", s)).scores_map["problem_solving"] for s in (1, 2, 3)
+        )
+        self.assertTrue(one < two < three <= 100)
 
     def test_incremental_training_points_delta_prevents_farming(self):
         w = _weights(lr=0.40, ct=0.30, ps=0.20, fa=0.10)
@@ -352,8 +386,9 @@ class StreakAndSnapshotUnitTests(unittest.TestCase):
         ]
 
         _, cutoff = get_previous_week_boundary("UTC", t_next)
-        prev_prof, _ = compute_as_of_profile(attempts, cutoff, EXERCISE_BY_ID)
-        curr_prof, _ = compute_as_of_profile(attempts, t_next, EXERCISE_BY_ID)
+        no_start = dict.fromkeys(COGNITIVE_DIMENSIONS, 0.0)
+        prev_prof, _ = compute_as_of_profile(attempts, cutoff, no_start)
+        curr_prof, _ = compute_as_of_profile(attempts, t_next, no_start)
 
         # Before Stages 4 & 5, critical_thinking had only Stage 3 (1 exercise -> 40.0), without leaking Stages 4 & 5
         self.assertEqual(prev_prof.dimensions["critical_thinking"].exercise_count, 1)
@@ -445,6 +480,29 @@ class DatabaseProgressionIntegrationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(d1["newly_unlocked_achievements"][0]["id"], "first_steps")
 
             xp_after_first = d1["total_clarity_points"]
+
+            # Stats begin at the starting point and follow the answers given later
+            async def skills():
+                body = (await client.get("/progress/stats", headers=headers)).json()
+                return {d["dimension"]: d for d in body["cognitive_profile"]["dimensions"]}
+
+            self.assertEqual((await skills())["critical_thinking"]["current_score"], 42)
+            r_diag = await client.post(
+                "/onboarding/diagnostic",
+                headers=headers,
+                json={
+                    "ai_frequency": "several_times",
+                    "blank_page_friction": "usually_prompt",
+                    "rustiest_skill": "focus",
+                    "daily_goal": "10_min",
+                },
+            )
+            self.assertEqual(r_diag.json()["baseline_score"], 38)
+            after = await skills()
+            self.assertEqual(after["critical_thinking"]["current_score"], 30)
+            self.assertFalse(after["critical_thinking"]["assessed"])
+            self.assertEqual(after["problem_solving"]["baseline_score"], 38)
+            self.assertGreater(after["problem_solving"]["current_score"], 38)
 
             # 3. Duplicate submission with identical idempotency key does NOT duplicate XP or cognitive pts
             r_dup = await client.post(

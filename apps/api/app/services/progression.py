@@ -10,6 +10,7 @@ from app.models.tables import (
     AchievementDefinition,
     CognitivePointLedger,
     CognitiveSnapshot,
+    DiagnosticProfile,
     ExerciseMetadata,
     StageAttempt,
     User,
@@ -29,6 +30,7 @@ from app.services.cognitive_catalog import (
     EXERCISE_METADATA_SEED,
     ExerciseMetaSpec,
     LEGACY_EXERCISE_ID_ALIASES,
+    PROFILE_VERSION,
     SCORING_VERSION,
 )
 from app.services.scoring import (
@@ -36,6 +38,7 @@ from app.services.scoring import (
     ProficiencyProfile,
     compute_incremental_delta,
     compute_proficiency_profile,
+    compute_starting_scores,
     compute_training_points,
     score_to_stars,
 )
@@ -237,6 +240,7 @@ def get_previous_week_boundary(
 def compute_as_of_profile(
     attempts: list[StageAttempt],
     cutoff_utc: datetime,
+    starting_scores: dict[str, float],
     metadata_by_id: dict[str, ExerciseMetaSpec] | None = None,
 ) -> tuple[ProficiencyProfile, dict[str, float]]:
     meta_map = metadata_by_id if metadata_by_id is not None else EXERCISE_BY_ID
@@ -296,7 +300,9 @@ def compute_as_of_profile(
                 training_by_dim[d] += val * delta_ratio
             best_tp_by_ex[ex_meta.exercise_id] = tp_total
 
-    profile = compute_proficiency_profile(list(best_by_ex.values()), meta_map)
+    profile = compute_proficiency_profile(
+        list(best_by_ex.values()), meta_map, starting_scores
+    )
     return profile, {d: round(v, 2) for d, v in training_by_dim.items()}
 
 
@@ -304,6 +310,7 @@ async def ensure_previous_week_snapshot(
     db: AsyncSession,
     user: User,
     attempts: list[StageAttempt],
+    starting_scores: dict[str, float],
     tz_name: str | None,
     now: datetime | None = None,
     refresh_existing: bool = False,
@@ -315,7 +322,7 @@ async def ensure_previous_week_snapshot(
             CognitiveSnapshot.user_id == user.id,
             CognitiveSnapshot.snapshot_type == "weekly",
             CognitiveSnapshot.period_key == period_key,
-            CognitiveSnapshot.scoring_version == SCORING_VERSION,
+            CognitiveSnapshot.scoring_version == PROFILE_VERSION,
         )
     )
     existing = existing_res.scalar_one_or_none()
@@ -340,14 +347,14 @@ async def ensure_previous_week_snapshot(
             .where(
                 CognitiveSnapshot.user_id == user.id,
                 CognitiveSnapshot.snapshot_type == "weekly",
-                CognitiveSnapshot.scoring_version == SCORING_VERSION,
+                CognitiveSnapshot.scoring_version == PROFILE_VERSION,
             )
             .order_by(desc(CognitiveSnapshot.snapshot_at))
             .limit(1)
         )
         return earlier_res.scalar_one_or_none()
 
-    profile, tp_by_dim = compute_as_of_profile(attempts, cutoff_utc)
+    profile, tp_by_dim = compute_as_of_profile(attempts, cutoff_utc, starting_scores)
     if existing is not None:
         existing.scores = profile.scores_map
         existing.training_points = tp_by_dim
@@ -361,7 +368,7 @@ async def ensure_previous_week_snapshot(
         snapshot_type="weekly",
         period_key=period_key,
         snapshot_at=cutoff_utc,
-        scoring_version=SCORING_VERSION,
+        scoring_version=PROFILE_VERSION,
         scores=profile.scores_map,
         training_points=tp_by_dim,
         assessment_coverage=profile.coverage_map,
@@ -400,7 +407,7 @@ async def upsert_current_snapshot(
             CognitiveSnapshot.user_id == user.id,
             CognitiveSnapshot.snapshot_type == "current",
             CognitiveSnapshot.period_key == "current",
-            CognitiveSnapshot.scoring_version == SCORING_VERSION,
+            CognitiveSnapshot.scoring_version == PROFILE_VERSION,
         )
     )
     existing = existing_res.scalar_one_or_none()
@@ -417,7 +424,7 @@ async def upsert_current_snapshot(
         snapshot_type="current",
         period_key="current",
         snapshot_at=now,
-        scoring_version=SCORING_VERSION,
+        scoring_version=PROFILE_VERSION,
         scores=profile.scores_map,
         training_points=training_points,
         assessment_coverage=profile.coverage_map,
@@ -430,63 +437,58 @@ async def upsert_current_snapshot(
     return snap
 
 
-async def maybe_create_or_update_baseline(
+async def load_starting_scores(db: AsyncSession, user_id: uuid.UUID) -> dict[str, float]:
+    row = (
+        await db.execute(
+            select(
+                DiagnosticProfile.baseline_score, DiagnosticProfile.weakest_pillar
+            ).where(DiagnosticProfile.user_id == user_id)
+        )
+    ).one_or_none()
+    return compute_starting_scores(*(row or (None, None)))
+
+
+async def upsert_baseline_snapshot(
     db: AsyncSession,
     user: User,
-    best_rows: list[UserExerciseBest],
-    profile: ProficiencyProfile,
-    training_points: dict[str, float],
+    starting_scores: dict[str, float],
     now: datetime,
-    source: str = "computed",
-) -> CognitiveSnapshot | None:
-    existing_res = await db.execute(
+) -> CognitiveSnapshot:
+    """Keep "Since start" equal to the starting point, before any exercise.
+
+    It can change after the first game, because guests play before answering the
+    starting questions.
+    """
+    existing = await db.scalar(
         select(CognitiveSnapshot).where(
             CognitiveSnapshot.user_id == user.id,
             CognitiveSnapshot.snapshot_type == "baseline",
             CognitiveSnapshot.period_key == "baseline",
-            CognitiveSnapshot.scoring_version == SCORING_VERSION,
+            CognitiveSnapshot.scoring_version == PROFILE_VERSION,
         )
     )
-    existing = existing_res.scalar_one_or_none()
+    if existing is not None:
+        if existing.scores != starting_scores:
+            existing.scores = dict(starting_scores)
+            existing.updated_at = now
+        return existing
 
-    if existing is None:
-        if profile.assessed_count == 0:
-            return None
-        snap = CognitiveSnapshot(
-            user_id=user.id,
-            snapshot_type="baseline",
-            period_key="baseline",
-            snapshot_at=now,
-            scoring_version=SCORING_VERSION,
-            scores=dict(profile.scores_map),
-            training_points=dict(training_points),
-            assessment_coverage=dict(profile.coverage_map),
-            source=source,
-            created_at=now,
-            updated_at=now,
-        )
-        db.add(snap)
-        await db.flush()
-        return snap
-
-    # Preserve already established baseline dimensions immutably; fill only nulls if newly assessed
-    updated_scores = dict(existing.scores)
-    updated_cov = dict(existing.assessment_coverage)
-    updated_tp = dict(existing.training_points)
-    changed = False
-    for dim in COGNITIVE_DIMENSIONS:
-        if updated_scores.get(dim) is None and profile.scores_map.get(dim) is not None:
-            updated_scores[dim] = profile.scores_map[dim]
-            updated_cov[dim] = profile.coverage_map[dim]
-            updated_tp[dim] = training_points.get(dim, 0.0)
-            changed = True
-
-    if changed:
-        existing.scores = updated_scores
-        existing.assessment_coverage = updated_cov
-        existing.training_points = updated_tp
-        existing.updated_at = now
-    return existing
+    snap = CognitiveSnapshot(
+        user_id=user.id,
+        snapshot_type="baseline",
+        period_key="baseline",
+        snapshot_at=now,
+        scoring_version=PROFILE_VERSION,
+        scores=dict(starting_scores),
+        training_points={d: 0.0 for d in COGNITIVE_DIMENSIONS},
+        assessment_coverage={},
+        source="computed",
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(snap)
+    await db.flush()
+    return snap
 
 
 @dataclass(frozen=True)
@@ -726,6 +728,7 @@ async def record_stage_completion(
         select(UserExerciseBest).where(UserExerciseBest.user_id == user.id)
     )
     all_best = list(all_best_res.scalars().all())
+    starting_scores = await load_starting_scores(db, user.id)
     profile = compute_proficiency_profile(
         [
             BestPerfInput(
@@ -737,20 +740,19 @@ async def record_stage_completion(
             for b in all_best
         ],
         EXERCISE_BY_ID,
+        starting_scores,
     )
 
     tp_totals = await _load_training_points_totals(db, user.id)
-    await ensure_previous_week_snapshot(db, user, passing_attempts, effective_tz, now)
+    await ensure_previous_week_snapshot(
+        db, user, passing_attempts, starting_scores, effective_tz, now
+    )
     await upsert_current_snapshot(db, user, profile, tp_totals, now)
-    await maybe_create_or_update_baseline(db, user, all_best, profile, tp_totals, now)
+    await upsert_baseline_snapshot(db, user, starting_scores, now)
 
     completed_nums = {b.stage_number for b in all_best if b.best_stars > 0}
     chapter1_done = {1, 2, 3, 4, 5}.issubset(completed_nums)
-    assessed_scores = [
-        int(round(profile.scores_map[d]))
-        for d in COGNITIVE_DIMENSIONS
-        if profile.scores_map.get(d) is not None
-    ]
+    assessed_scores = profile.assessed_scores
     all_six_min = (
         min(assessed_scores) if len(assessed_scores) == len(COGNITIVE_DIMENSIONS) else 0
     )
@@ -1017,6 +1019,7 @@ async def backfill_existing_users(db: AsyncSession) -> dict[str, int]:
         user.streak_days = streak_summary.current_streak
 
         best_list = list(best_rows_map.values())
+        starting_scores = await load_starting_scores(db, user.id)
         profile = compute_proficiency_profile(
             [
                 BestPerfInput(
@@ -1028,29 +1031,19 @@ async def backfill_existing_users(db: AsyncSession) -> dict[str, int]:
                 for b in best_list
             ],
             EXERCISE_BY_ID,
+            starting_scores,
         )
         tp_totals = await _load_training_points_totals(db, user.id)
 
         await ensure_previous_week_snapshot(
-            db, user, passing, user.timezone_name, now, refresh_existing=True
+            db, user, passing, starting_scores, user.timezone_name, now, refresh_existing=True
         )
         await upsert_current_snapshot(db, user, profile, tp_totals, now)
-        if passing:
-            first_profile, first_tp = compute_as_of_profile(passing[:1], passing[0].completed_at)
-            await maybe_create_or_update_baseline(
-                db, user, best_list, first_profile, first_tp, passing[0].completed_at, source="reconstructed"
-            )
-        await maybe_create_or_update_baseline(
-            db, user, best_list, profile, tp_totals, now, source="reconstructed"
-        )
+        await upsert_baseline_snapshot(db, user, starting_scores, now)
 
         completed_nums = {b.stage_number for b in best_list if b.best_stars > 0}
         chapter1_done = {1, 2, 3, 4, 5}.issubset(completed_nums)
-        assessed_scores = [
-            int(round(profile.scores_map[d]))
-            for d in COGNITIVE_DIMENSIONS
-            if profile.scores_map.get(d) is not None
-        ]
+        assessed_scores = profile.assessed_scores
         eval_ctx = AchievementEvalContext(
             workouts_completed=len(passing),
             chapter1_completed=chapter1_done,
