@@ -25,7 +25,13 @@
       "package": "com.rewire.app",
       "adaptiveIcon": {
         "backgroundColor": "#F5F0E6"
-      }
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -48,6 +54,17 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "a2049acd-9bac-4e67-8464-5dfac9223d24"
+      }
+    },
+    "owner": "12danish"
   }
 }
