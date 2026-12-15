@@ -58,23 +58,6 @@ async def request_code(
 ) -> RequestCodeResponse:
     email = normalize_email(str(payload.email))
 
-    result = await db.execute(
-        select(User)
-        .options(selectinload(User.diagnostic_profile))
-        .where(User.email == email)
-    )
-    user = result.scalar_one_or_none()
-
-    # Returning verified user: skip OTP completely ("magic code only the first time")
-    if user is not None and user.is_verified:
-        token = create_access_token(user.id, user.email)
-        return RequestCodeResponse(
-            requires_code=False,
-            email_sent=False,
-            access_token=token,
-            user=UserResponse.from_orm_user(user),
-        )
-
     # Set by Cloudflare in front of the deployed API; absent in local development.
     # The socket address is the proxy's, so limiting on it would affect everyone.
     client_ip = request.headers.get("cf-connecting-ip")
@@ -102,10 +85,11 @@ async def request_code(
     if len(recent_codes) >= MAX_CODES_PER_EMAIL_PER_HOUR:
         raise _too_many_codes()
 
-    # First-time or unverified user: create user row if needed & issue a 6-digit code
-    if user is None:
-        user = User(email=email, is_verified=False)
-        db.add(user)
+    # Knowing an email address never signs anyone in: every new sign-in needs a
+    # code. Devices that are already signed in keep their 30-day session.
+    user_id = await db.scalar(select(User.id).where(User.email == email))
+    if user_id is None:
+        db.add(User(email=email, is_verified=False))
 
     code = generate_magic_code()
     magic_code = MagicCode(

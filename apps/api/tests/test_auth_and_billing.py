@@ -113,6 +113,23 @@ class AuthTests(ApiTestCase):
         self.assertEqual((await self.verify(code)).status_code, 200)
         self.assertEqual((await self.verify(code)).status_code, 400)
 
+    async def test_verified_email_alone_never_returns_a_session(self):
+        await self.add_user(is_verified=True, is_lifetime_pro=True)
+        send = AsyncMock(return_value=True)
+        res = await self.request_code(send)
+        self.assertEqual(
+            res.json(),
+            {
+                "requires_code": True,
+                "email_sent": True,
+                "access_token": None,
+                "user": None,
+                "dev_code": None,
+            },
+        )
+        res = await self.verify(send.await_args.args[1])
+        self.assertTrue(res.json()["user"]["is_lifetime_pro"])
+
     async def test_rapid_repeat_does_not_send_second_email(self):
         send = AsyncMock(return_value=True)
         await self.request_code(send)
