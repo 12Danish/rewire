@@ -217,8 +217,8 @@ export default function GuestJourneyPreviewScreen() {
                   Save your progress & keep thinking
                 </AppText>
                 <AppText variant="supporting" tone="secondary">
-                  Verify your email once to bank your {result.provisionalXp} XP, set
-                  your baseline, and step into Stage 2.
+                  Verify your email once to bank your {result.provisionalXp} XP, find
+                  your starting point, and step into Stage 2.
                 </AppText>
                 <View style={styles.ctaStack}>
                   <Button label="Save progress & continue →" onPress={goToAuth} />

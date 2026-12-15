@@ -170,7 +170,7 @@ export function GuestSaveSheet({
             <AppText variant="body" tone="secondary">
               {skipped
                 ? 'Verify your email once to continue onto Stage 2, save your progress, and replay circuit. anytime.'
-                : `Verify your email once to bank your ${xpEarned} XP (${formatStarLabel(earnedStars)} on circuit.), set your baseline, and unlock Stage 2.`}
+                : `Verify your email once to bank your ${xpEarned} XP (${formatStarLabel(earnedStars)} on circuit.), find your starting point, and unlock Stage 2.`}
             </AppText>
 
             <View style={styles.ctaStack}>

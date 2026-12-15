@@ -201,7 +201,7 @@ export default function DiagnosticScreen() {
 
         <View style={styles.footer}>
           <Button
-            label={isLast ? 'See my baseline' : 'Continue'}
+            label={isLast ? 'See my starting point' : 'Continue'}
             onPress={handleNext}
             disabled={!selectedValue}
             loading={loading}

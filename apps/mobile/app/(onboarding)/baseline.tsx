@@ -3,11 +3,11 @@ import { Redirect, useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppText, Button, ProgressBar, Surface, Wordmark } from '@/components';
+import { AppText, Button, Surface, Wordmark } from '@/components';
 import { NoodleBadge } from '@/illustrations';
 import { useAuthStore } from '@/store/authStore';
 import { useProgressStore } from '@/store/progressStore';
-import { colors, radius, spacing, useResponsiveLayout } from '@/theme';
+import { colors, spacing, useResponsiveLayout } from '@/theme';
 
 export default function BaselineRevealScreen() {
   const router = useRouter();
@@ -19,7 +19,6 @@ export default function BaselineRevealScreen() {
     return <Redirect href="/" />;
   }
 
-  const score = diagnostic?.baseline_score ?? 42;
   const pillarLabel = diagnostic?.pillar_label ?? 'Focus & Signal Detection';
   const summary =
     diagnostic?.summary ??
@@ -46,34 +45,9 @@ export default function BaselineRevealScreen() {
               <AppText variant="label" tone="cobalt">
                 NOODLE’S DIAGNOSTIC
               </AppText>
-              <AppText variant="sectionHeading">
-                Your starting clarity baseline
-              </AppText>
+              <AppText variant="sectionHeading">Your starting point</AppText>
             </View>
           </View>
-
-          <Surface tone="surface" style={styles.scoreCard}>
-            <View style={styles.scoreTop}>
-              <View>
-                <AppText variant="caption" tone="muted">
-                  INDEPENDENT CLARITY SCORE
-                </AppText>
-                <AppText variant="stat" tone="cobalt">
-                  {score}%
-                </AppText>
-              </View>
-              <View style={styles.targetPill}>
-                <AppText variant="label" tone="primary">
-                  3-STAGE TARGET: {Math.min(99, score + 24)}%
-                </AppText>
-              </View>
-            </View>
-            <ProgressBar progress={score / 100} height={10} />
-            <AppText variant="supporting" tone="secondary">
-              Self-reported baseline. Watch this climb as you move through
-              your stages.
-            </AppText>
-          </Surface>
 
           <Surface tone="stone" style={styles.focusCard}>
             <AppText variant="label" tone="secondary">
@@ -127,22 +101,6 @@ const styles = StyleSheet.create({
   noodleCopy: {
     flex: 1,
     gap: spacing.xs,
-  },
-  scoreCard: {
-    gap: spacing.md,
-  },
-  scoreTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  targetPill: {
-    backgroundColor: colors.brand.mustard,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.full,
   },
   focusCard: {
     gap: spacing.xs,

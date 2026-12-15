@@ -11,7 +11,7 @@ rewire. is a mobile app of short thinking games that help people rely less on AI
 
 1. A short intro, then the first game, **circuit.**, with no account needed.
 2. Save your progress by signing in with a 6-digit email code.
-3. Answer a few questions to get a personal starting baseline.
+3. Answer a few questions to find your starting point.
 4. Follow the journey map to the second game, **echo.**
 5. Unlock Lifetime Pro for a one-time $29.
 
