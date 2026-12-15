@@ -11,7 +11,7 @@ class CheckoutSessionResponse(BaseModel):
 
 
 class ConfirmSessionPayload(BaseModel):
-    session_id: str = Field(..., min_length=1, max_length=255)
+    session_id: str = Field(min_length=1, max_length=255)
 
 
 class BillingStatusResponse(BaseModel):

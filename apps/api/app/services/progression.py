@@ -524,6 +524,7 @@ async def record_stage_completion(
     tz_name: str | None = None,
 ) -> StageCompletionOutcome:
     await seed_reference_tables(db)
+    await db.refresh(user, with_for_update=True)
 
     ex_meta = EXERCISE_BY_STAGE.get(stage_number)
     if ex_meta is None:
@@ -805,6 +806,7 @@ async def record_stage_skip(
     unlocks immediately while leaving the skipped stage replayable anytime.
     """
     await seed_reference_tables(db)
+    await db.refresh(user, with_for_update=True)
     ex_meta = EXERCISE_BY_STAGE.get(stage_number)
     if ex_meta is None:
         raise ValueError(f"Unknown stage_number {stage_number}")

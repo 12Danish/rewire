@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,6 +20,8 @@ async def lifespan(_: FastAPI):
         async with AsyncSessionLocal() as db:
             await seed_reference_tables(db)
     except Exception:
+        if settings.app_env != "development":
+            raise
         # Allow app startup even if DB is temporarily unreachable in unit tests
         pass
     yield
@@ -30,7 +32,6 @@ app = FastAPI(
     version="0.2.0",
     description="Backend API for rewire.: The art of thinking.",
     lifespan=lifespan,
-    # Interactive docs and the API schema are for local development only
     docs_url="/docs" if settings.debug else None,
     redoc_url="/redoc" if settings.debug else None,
     openapi_url="/openapi.json" if settings.debug else None,
@@ -39,7 +40,6 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"] if settings.app_env == "development" else settings.cors_origins,
-    # Auth uses bearer tokens, never cookies
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -57,7 +57,7 @@ async def health_check(db: AsyncSession = Depends(get_db)) -> dict[str, str]:
     try:
         await db.execute(text("SELECT 1"))
     except Exception:
-        db_status = "unavailable"
+        raise HTTPException(status_code=503, detail="Database unavailable")
     return {
         "status": "ok",
         "service": settings.app_name,

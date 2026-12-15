@@ -2,15 +2,12 @@ from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-DEFAULT_JWT_SECRET_KEY = "change-me-in-production-super-secret-key"
-MIN_JWT_SECRET_LENGTH = 32
-
-
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        hide_input_in_errors=True,
     )
 
     app_name: str = "rewire-api"
@@ -21,7 +18,7 @@ class Settings(BaseSettings):
         "postgresql+asyncpg://rewire:rewire_dev_password@localhost:5433/rewire"
     )
 
-    jwt_secret_key: str = DEFAULT_JWT_SECRET_KEY
+    jwt_secret_key: str = "change-me-in-production-super-secret-key"
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 43200  # 30 days
     magic_code_expire_minutes: int = 10
@@ -38,6 +35,19 @@ class Settings(BaseSettings):
     resend_api_key: str = ""
     email_from: str = "rewire. <onboarding@resend.dev>"
 
+    @model_validator(mode="after")
+    def production_safety(self):
+        if self.app_env != "development":
+            if len(self.jwt_secret_key) < 32 or self.jwt_secret_key.startswith("change-me"):
+                raise ValueError("A strong, unique JWT_SECRET_KEY is required outside development")
+            if self.debug:
+                raise ValueError("DEBUG must be false outside development")
+            if not self.frontend_url.startswith("https://"):
+                raise ValueError("FRONTEND_URL must use HTTPS outside development")
+            if "*" in self.cors_origins:
+                raise ValueError("Explicit CORS_ORIGINS are required outside development")
+        return self
+
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
     stripe_lifetime_price_cents: int = 2900
@@ -48,18 +58,6 @@ class Settings(BaseSettings):
         "http://localhost:19006",
         "http://10.0.2.2:8081",
     ]
-
-    @model_validator(mode="after")
-    def _reject_weak_production_secret(self) -> "Settings":
-        if self.app_env != "development" and (
-            self.jwt_secret_key == DEFAULT_JWT_SECRET_KEY
-            or len(self.jwt_secret_key) < MIN_JWT_SECRET_LENGTH
-        ):
-            raise ValueError(
-                "JWT_SECRET_KEY must be a unique value of at least "
-                f"{MIN_JWT_SECRET_LENGTH} characters outside development."
-            )
-        return self
 
 
 settings = Settings()

@@ -427,7 +427,7 @@ class DatabaseProgressionIntegrationTests(unittest.IsolatedAsyncioTestCase):
             r_echo = await client.post(
                 "/progress/stages/2/complete", headers=headers, json={"score": 100}
             )
-            self.assertEqual(r_echo.status_code, 422)
+            self.assertEqual(r_echo.status_code, 409)  # Stage 1 comes first
 
             # 2. First passing attempt on Stage 1 with a 12-move solve (2 stars)
             idem_1 = f"k-s1-{uuid.uuid4()}"

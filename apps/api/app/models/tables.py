@@ -82,6 +82,11 @@ class MagicCode(Base):
     email: Mapped[str] = mapped_column(
         String(320), index=True, nullable=False
     )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=text("now()"), nullable=False
+    )
+    request_ip_hash: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    failed_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     code_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False

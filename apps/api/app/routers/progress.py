@@ -252,6 +252,18 @@ async def complete_stage(
             detail="Unlock Lifetime Pro to access Stages 3 and beyond.",
         )
 
+    if stage_number > 1:
+        previous = await db.scalar(select(StageAttempt.id).where(
+            StageAttempt.user_id == current_user.id,
+            StageAttempt.stage_number == stage_number - 1,
+            (StageAttempt.score > 0) | (StageAttempt.completion_status == "skipped"),
+        ).limit(1))
+        if previous is None:
+            raise HTTPException(status_code=409, detail="Complete or skip the previous stage first.")
+    if not payload.skipped and ((stage_number == 1 and payload.circuit is None)
+                                or (stage_number == 2 and payload.echo is None)):
+        raise HTTPException(status_code=422, detail="Game details are required to save this result.")
+
     if payload.skipped:
         outcome = await record_stage_skip(
             db=db,
@@ -261,15 +273,6 @@ async def complete_stage(
             tz_name=payload.tz,
         )
     else:
-        # Stages 1 and 2 are scored by replaying the game, never by a claimed score
-        if (stage_number == 1 and payload.circuit is None) or (
-            stage_number == 2 and payload.echo is None
-        ):
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Game results are required to complete this stage.",
-            )
-
         effective_score = payload.score
         if payload.circuit is not None:
             if stage_number != 1:

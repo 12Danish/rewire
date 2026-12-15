@@ -1,15 +1,14 @@
-import logging
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.email import EMAIL_UNAVAILABLE_MESSAGE, send_magic_code_email
-from app.core.rate_limit import SlidingWindowCounter
+from app.core.email import send_magic_code_email
+from app.core.rate_limit import lock_auth_key
 from app.core.security import (
     create_access_token,
     generate_magic_code,
@@ -31,72 +30,84 @@ from app.services.streaks import compute_streaks
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-logger = logging.getLogger("rewire.auth")
-
 # Slightly under the app's 30s resend timer so a genuine resend always sends
 CODE_COOLDOWN = timedelta(seconds=25)
 MAX_CODES_PER_EMAIL_PER_HOUR = 10
-MAX_CODE_REQUESTS_PER_IP_PER_HOUR = 60
-MAX_FAILED_GUESSES_PER_CODE = 5
-
-_ip_requests = SlidingWindowCounter(window_seconds=3600)
-_failed_guesses = SlidingWindowCounter(window_seconds=3600)
-
-
-def _too_many_codes() -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-        detail="Too many codes requested. Please try again later.",
-    )
+MAX_CODES_PER_IP_PER_HOUR = 60  # campuses and offices share one address
 
 
 @router.post("/request-code", response_model=RequestCodeResponse)
 async def request_code(
-    request: Request,
     payload: RequestCodePayload,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> RequestCodeResponse:
     email = normalize_email(str(payload.email))
-
-    # Set by Cloudflare in front of the deployed API; absent in local development.
-    # The socket address is the proxy's, so limiting on it would affect everyone.
-    client_ip = request.headers.get("cf-connecting-ip")
-    if client_ip and _ip_requests.hit(client_ip) > MAX_CODE_REQUESTS_PER_IP_PER_HOUR:
-        raise _too_many_codes()
-
     now = datetime.now(timezone.utc)
-    code_lifetime = timedelta(minutes=settings.magic_code_expire_minutes)
-    recent_result = await db.execute(
+    # Behind the hosting proxy the socket peer is shared by every user, so only the
+    # address reported by Cloudflare can be limited. It is absent in local development.
+    client_ip = request.headers.get("cf-connecting-ip")
+    ip_hash = hash_magic_code("request-ip", client_ip) if client_ip else None
+    if ip_hash:
+        await lock_auth_key(db, "ip:" + ip_hash)
+    await lock_auth_key(db, "email:" + email)
+
+    latest = await db.scalar(
         select(MagicCode)
-        .where(
-            MagicCode.email == email,
-            MagicCode.expires_at > now - timedelta(hours=1) + code_lifetime,
-        )
-        .order_by(desc(MagicCode.expires_at))
+        .where(MagicCode.email == email)
+        .order_by(MagicCode.created_at.desc())
+        .limit(1)
     )
-    recent_codes = list(recent_result.scalars().all())
     if (
-        recent_codes
-        and recent_codes[0].used_at is None
-        and recent_codes[0].expires_at - code_lifetime > now - CODE_COOLDOWN
+        latest
+        and latest.used_at is None
+        and latest.expires_at > now
+        and now - latest.created_at < CODE_COOLDOWN
     ):
         # A code was just emailed and still works: don't send a duplicate
         return RequestCodeResponse(requires_code=True, email_sent=True)
-    if len(recent_codes) >= MAX_CODES_PER_EMAIL_PER_HOUR:
-        raise _too_many_codes()
 
-    # Knowing an email address never signs anyone in: every new sign-in needs a
-    # code. Devices that are already signed in keep their 30-day session.
-    user_id = await db.scalar(select(User.id).where(User.email == email))
-    if user_id is None:
-        db.add(User(email=email, is_verified=False))
+    async def codes_in_last_hour(condition) -> int:
+        return await db.scalar(
+            select(func.count())
+            .select_from(MagicCode)
+            .where(condition, MagicCode.created_at > now - timedelta(hours=1))
+        ) or 0
+
+    if (
+        await codes_in_last_hour(MagicCode.email == email) >= MAX_CODES_PER_EMAIL_PER_HOUR
+        or ip_hash
+        and await codes_in_last_hour(MagicCode.request_ip_hash == ip_hash)
+        >= MAX_CODES_PER_IP_PER_HOUR
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many codes requested. Please try again later.",
+            headers={"Retry-After": "3600"},
+        )
+
+    result = await db.execute(
+        select(User)
+        .options(selectinload(User.diagnostic_profile))
+        .where(User.email == email)
+    )
+    user = result.scalar_one_or_none()
+
+    # Every fresh sign-in proves email ownership, including verified accounts.
+    if user is None:
+        user = User(email=email, is_verified=False)
+        db.add(user)
 
     code = generate_magic_code()
+    now = datetime.now(timezone.utc)
     magic_code = MagicCode(
         email=email,
         code_hash=hash_magic_code(email, code),
-        expires_at=now + code_lifetime,
+        expires_at=now + timedelta(minutes=settings.magic_code_expire_minutes),
     )
+    magic_code.created_at = now
+    magic_code.request_ip_hash = ip_hash
+    await db.execute(update(MagicCode).where(MagicCode.email == email, MagicCode.used_at.is_(None)).values(used_at=now))
     db.add(magic_code)
     await db.commit()
 
@@ -108,16 +119,15 @@ async def request_code(
         await db.commit()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc),
+            detail="Could not send verification email. Please try again shortly.",
         ) from exc
 
     if not email_sent:
         await db.delete(magic_code)
         await db.commit()
-        logger.error("Email delivery is not configured")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=EMAIL_UNAVAILABLE_MESSAGE,
+            detail="Verification email is temporarily unavailable. Please try again shortly.",
         )
 
     return RequestCodeResponse(
@@ -135,6 +145,7 @@ async def verify_code(
     email = normalize_email(str(payload.email))
     now = datetime.now(timezone.utc)
 
+    await lock_auth_key(db, "email:" + email)
     code_result = await db.execute(
         select(MagicCode)
         .where(
@@ -142,28 +153,23 @@ async def verify_code(
             MagicCode.used_at.is_(None),
             MagicCode.expires_at > now,
         )
-        .order_by(desc(MagicCode.expires_at))
+        .order_by(desc(MagicCode.created_at))
         .limit(1)
     )
     magic_code = code_result.scalar_one_or_none()
 
-    invalid_code = HTTPException(
-        status_code=status.HTTP_400_BAD_REQUEST,
-        detail="Invalid or expired verification code",
-    )
-    if magic_code is None:
-        raise invalid_code
-
-    # Count before comparing so parallel guesses cannot slip past the limit
-    guesses = _failed_guesses.hit(magic_code.id)
-    if guesses > MAX_FAILED_GUESSES_PER_CODE:
-        raise invalid_code
-    if not verify_magic_code_hash(email, payload.code, magic_code.code_hash):
-        if guesses == MAX_FAILED_GUESSES_PER_CODE:
-            magic_code.used_at = now  # burn the code on every instance
+    if magic_code is None or magic_code.failed_attempts >= 5 or not verify_magic_code_hash(
+        email, payload.code, magic_code.code_hash
+    ):
+        if magic_code is not None:
+            magic_code.failed_attempts += 1
+            if magic_code.failed_attempts >= 5:
+                magic_code.used_at = now
             await db.commit()
-        raise invalid_code
-    _failed_guesses.clear(magic_code.id)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired verification code",
+        )
 
     user_result = await db.execute(
         select(User)
@@ -187,6 +193,12 @@ async def verify_code(
         access_token=token,
         user=UserResponse.from_orm_user(user),
     )
+
+
+@router.post("/refresh", response_model=VerifyCodeResponse)
+async def refresh_session(current_user: User = Depends(get_current_user)) -> VerifyCodeResponse:
+    return VerifyCodeResponse(access_token=create_access_token(current_user.id, current_user.email),
+                              user=UserResponse.from_orm_user(current_user))
 
 
 @router.get("/me", response_model=UserResponse)

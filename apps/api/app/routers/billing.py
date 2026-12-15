@@ -1,9 +1,7 @@
 import asyncio
 import html
 import json
-import logging
 import urllib.parse
-import uuid
 
 import stripe
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
@@ -23,39 +21,6 @@ from app.schemas.billing import (
 )
 
 router = APIRouter(prefix="/billing", tags=["billing"])
-logger = logging.getLogger("rewire.billing")
-
-DEFAULT_RETURN_URL = "rewire://paywall"
-# The installed app, and Expo Go over LAN (exp) or tunnel (exps)
-APP_RETURN_SCHEMES = {"rewire", "exp", "exps"}
-
-
-def _safe_return_url(raw: str | None) -> str:
-    """Allow only the app, the configured frontend, or localhost."""
-    if not raw or any(ord(ch) <= 32 for ch in raw):
-        return DEFAULT_RETURN_URL
-    try:
-        parsed = urllib.parse.urlsplit(raw)
-        frontend = urllib.parse.urlsplit(settings.frontend_url)
-        if parsed.scheme in APP_RETURN_SCHEMES:
-            return raw
-        if parsed.scheme == "http" and parsed.hostname == "localhost":
-            return raw
-        if frontend.netloc and (parsed.scheme, parsed.netloc) == (
-            frontend.scheme,
-            frontend.netloc,
-        ):
-            return raw
-    except ValueError:
-        pass
-    return DEFAULT_RETURN_URL
-
-
-def _session_user_id(session) -> uuid.UUID | None:
-    try:
-        return uuid.UUID((session.get("metadata") or {}).get("user_id") or "")
-    except ValueError:
-        return None
 
 
 def _require_stripe_key() -> None:
@@ -64,39 +29,61 @@ def _require_stripe_key() -> None:
     ):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Checkout is temporarily unavailable. Please try again later.",
+            detail="Checkout is temporarily unavailable. Please try again shortly.",
         )
 
 
 def _resolve_public_base_url(request: Request) -> str:
-    forwarded_proto = request.headers.get("x-forwarded-proto")
-    forwarded_host = request.headers.get("x-forwarded-host")
-    if forwarded_host:
-        proto = forwarded_proto or "https"
-        return f"{proto}://{forwarded_host}".rstrip("/")
+    # Never build payment links from untrusted forwarded-host headers.
+    if settings.app_env != "development":
+        return settings.frontend_url.rstrip("/")
+    forwarded = request.headers.get("x-forwarded-host", "")
+    try:
+        tunnel = urllib.parse.urlsplit("https://" + forwarded)
+        if (tunnel.hostname and tunnel.hostname.endswith((".lhr.life", ".ngrok-free.app", ".ngrok.io"))
+                and not tunnel.username and not tunnel.password and not tunnel.path
+                and not tunnel.query and not tunnel.fragment and tunnel.port is None):
+            return "https://" + tunnel.netloc
+    except ValueError:
+        pass
     return str(request.base_url).rstrip("/")
 
 
-async def _mark_session_paid(
-    db: AsyncSession, session_id: str, user_id_fallback: uuid.UUID | None = None
-) -> bool:
-    payment_res = await db.execute(
-        select(Payment).where(Payment.stripe_session_id == session_id)
-    )
-    payment = payment_res.scalar_one_or_none()
+def safe_return_url(value: str | None) -> str:
+    fallback = "rewire://paywall"
+    if not value or any(ord(c) < 32 for c in value) or "\\" in value:
+        return fallback
+    try:
+        parsed = urllib.parse.urlsplit(value)
+        allowed = urllib.parse.urlsplit(settings.frontend_url)
+        if parsed.username or parsed.password:
+            return fallback
+        if parsed.scheme == "rewire" and ((parsed.netloc == "paywall" and parsed.path in {"", "/"}) or (not parsed.netloc and parsed.path == "/paywall")):
+            return value
+        if settings.app_env == "development" and parsed.scheme in {"exp", "exps"} and parsed.hostname:
+            return value
+        if parsed.scheme in {"http", "https"} and (parsed.scheme, parsed.hostname, parsed.port) == (allowed.scheme, allowed.hostname, allowed.port):
+            return value
+    except ValueError:
+        pass
+    return fallback
 
-    target_user_id = payment.user_id if payment else user_id_fallback
-    if payment is not None:
-        payment.status = "paid"
 
-    if target_user_id is None:
-        return False
-
-    user_res = await db.execute(select(User).where(User.id == target_user_id))
-    user = user_res.scalar_one_or_none()
+async def _mark_session_paid(db: AsyncSession, session) -> bool:
+    payment = await db.scalar(select(Payment).where(Payment.stripe_session_id == session.id).with_for_update())
+    if payment is None:
+        # Stripe can deliver before the checkout transaction commits: let it retry.
+        raise HTTPException(status_code=409, detail="Payment is not available yet. Please retry.")
+    metadata = session.get("metadata") or {}
+    if (session.get("payment_status") != "paid" or session.get("mode") != "payment"
+        or metadata.get("user_id") != str(payment.user_id)
+        or session.get("amount_total") != payment.amount_cents
+        or session.get("currency") != "usd"):
+        raise HTTPException(status_code=400, detail="Payment details do not match this purchase.")
+    user = await db.scalar(select(User).where(User.id == payment.user_id))
     if user is None:
-        return False
-
+        raise HTTPException(status_code=404, detail="Account not found.")
+    payment.status = "paid"
     user.is_lifetime_pro = True
     await db.commit()
     return True
@@ -117,13 +104,11 @@ async def create_checkout_session(
 
     _require_stripe_key()
     base_url = _resolve_public_base_url(request)
-    app_return = _safe_return_url(payload.return_url if payload else None)
+    app_return = safe_return_url(payload.return_url if payload else None)
     encoded_return = urllib.parse.quote(app_return, safe="")
 
     try:
-        # The Stripe SDK is synchronous: keep it off the event loop
-        session = await asyncio.to_thread(
-            stripe.checkout.Session.create,
+        session = await asyncio.to_thread(stripe.checkout.Session.create,
             api_key=settings.stripe_secret_key,
             mode="payment",
             customer_email=current_user.email,
@@ -145,10 +130,9 @@ async def create_checkout_session(
             cancel_url=f"{base_url}/billing/checkout-return?status=cancelled&return_url={encoded_return}",
         )
     except stripe.StripeError as exc:
-        logger.error("Stripe checkout failed: %s", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Could not start checkout. Please try again in a moment.",
+            detail="Checkout is temporarily unavailable. Please try again shortly.",
         ) from exc
 
     payment = Payment(
@@ -181,25 +165,18 @@ async def confirm_checkout_session(
 
     _require_stripe_key()
     try:
-        session = await asyncio.to_thread(
-            stripe.checkout.Session.retrieve,
-            payload.session_id,
-            api_key=settings.stripe_secret_key,
-        )
+        session = await asyncio.to_thread(stripe.checkout.Session.retrieve, payload.session_id, api_key=settings.stripe_secret_key)
     except stripe.StripeError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Could not verify this payment. Please try again in a moment.",
+            detail="Could not verify payment. Please try again shortly.",
         ) from exc
 
-    if _session_user_id(session) != current_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="This payment belongs to a different account.",
-        )
+    if (session.get("metadata") or {}).get("user_id") != str(current_user.id):
+        raise HTTPException(status_code=403, detail="This payment belongs to another account.")
 
     if session.payment_status == "paid":
-        await _mark_session_paid(db, session.id, current_user.id)
+        await _mark_session_paid(db, session)
         return BillingStatusResponse(
             is_lifetime_pro=True,
             payment_status="paid",
@@ -239,29 +216,19 @@ async def stripe_webhook(
 ) -> dict[str, str]:
     payload_bytes = await request.body()
     sig_header = request.headers.get("stripe-signature")
-    secret = settings.stripe_webhook_secret
 
-    # Anyone can call this URL, so an event is only trusted with a valid signature
-    if not secret or secret.startswith("whsec_replace"):
-        logger.error("Webhook rejected: STRIPE_WEBHOOK_SECRET is not configured")
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid webhook signature",
-        )
+    if not settings.stripe_webhook_secret or settings.stripe_webhook_secret.startswith("whsec_replace"):
+        raise HTTPException(status_code=503, detail="Payment notifications are not configured.")
+    if not sig_header:
+        raise HTTPException(status_code=400, detail="Missing payment notification signature.")
     try:
-        event = stripe.Webhook.construct_event(
-            payload_bytes, sig_header or "", secret
-        )
+        event = stripe.Webhook.construct_event(payload_bytes, sig_header, settings.stripe_webhook_secret)
     except (ValueError, stripe.SignatureVerificationError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid webhook signature",
-        ) from exc
-
-    if event["type"] == "checkout.session.completed":
+        raise HTTPException(status_code=400, detail="Invalid payment notification signature.") from exc
+    if event.get("type") in {"checkout.session.completed", "checkout.session.async_payment_succeeded"}:
         session = event["data"]["object"]
-        if session.get("id") and session.get("payment_status") == "paid":
-            await _mark_session_paid(db, session["id"], _session_user_id(session))
+        if session.get("payment_status") == "paid":
+            await _mark_session_paid(db, session)
 
     return {"received": "true"}
 
@@ -273,32 +240,28 @@ async def checkout_return_page(
     return_url: str = "rewire://paywall",
     db: AsyncSession = Depends(get_db),
 ):
+    return_url = safe_return_url(return_url)
     status = "success" if status == "success" else "cancelled"
-    return_url = _safe_return_url(return_url)
-
     unlocked = False
     if status == "success" and session_id and settings.stripe_secret_key:
         try:
-            session = await asyncio.to_thread(
-                stripe.checkout.Session.retrieve,
-                session_id,
-                api_key=settings.stripe_secret_key,
-            )
+            session = await asyncio.to_thread(stripe.checkout.Session.retrieve, session_id, api_key=settings.stripe_secret_key)
             if session.payment_status == "paid":
-                unlocked = await _mark_session_paid(
-                    db, session.id, _session_user_id(session)
-                )
-        except Exception as exc:
-            # The app confirms the session itself when it regains focus
-            logger.warning("Checkout return not confirmed: %s", type(exc).__name__)
+                unlocked = await _mark_session_paid(db, session)
+        except (stripe.StripeError, HTTPException):
+            unlocked = False
 
     # HTTP 302 redirect back to Expo's return_url lets expo-web-browser
     # (Chrome Custom Tabs / ASWebAuthenticationSession) auto-close seamlessly!
-    if not return_url.startswith("https://"):
+    if return_url and (
+        return_url.startswith(("exp://", "exps://"))
+        or return_url.startswith("rewire://")
+        or return_url.startswith("http://localhost")
+    ):
         sep = "&" if "?" in return_url else "?"
-        target = f"{return_url}{sep}checkout={status}"
+        target = f"{return_url}{sep}checkout={urllib.parse.quote(status, safe='')}"
         if session_id:
-            target += f"&session_id={urllib.parse.quote(session_id, safe='')}"
+            target += "&session_id=" + urllib.parse.quote(session_id, safe="")
         return RedirectResponse(url=target, status_code=302)
 
     if status == "success":
@@ -316,9 +279,8 @@ async def checkout_return_page(
         badge_bg = "#53534D"
         badge_text = "CANCELLED"
 
-    # "<" is escaped so the value can never close the script tag
-    js_return_url = json.dumps(return_url).replace("<", "\\u003c")
-    page = f"""
+    return_script = json.dumps(return_url).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    page_html = f"""
     <!doctype html>
     <html>
       <head>
@@ -339,10 +301,10 @@ async def checkout_return_page(
         </div>
         <script>
           setTimeout(function () {{
-            window.location.href = {js_return_url};
+            window.location.href = {return_script};
           }}, 600);
         </script>
       </body>
     </html>
     """
-    return HTMLResponse(content=page)
+    return HTMLResponse(content=page_html)

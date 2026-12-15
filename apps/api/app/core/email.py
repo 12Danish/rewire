@@ -11,9 +11,6 @@ from app.core.config import settings
 logger = logging.getLogger("rewire.email")
 
 RESEND_API_URL = "https://api.resend.com/emails"
-EMAIL_UNAVAILABLE_MESSAGE = (
-    "Could not send verification email right now. Please try again in a moment."
-)
 
 
 def _build_magic_code_html(code: str) -> str:
@@ -27,7 +24,7 @@ def _build_magic_code_html(code: str) -> str:
           Your one-time verification code
         </h1>
         <p style="font-size:15px;line-height:1.5;color:#53534D;margin:0 0 24px 0;">
-          Enter this 6-digit code in the app to verify your email. You will only need to do this once.
+          Enter this 6-digit code in the app to verify your email. Your device will keep you signed in after verification.
         </p>
         <div style="background-color:#F5F0E6;border:2px solid #243BC5;border-radius:12px;padding:18px;text-align:center;margin-bottom:24px;">
           <span style="font-size:34px;font-weight:700;letter-spacing:8px;color:#243BC5;">
@@ -83,20 +80,17 @@ async def send_magic_code_email(to_email: str, code: str) -> bool:
     if settings.smtp_user.strip() and settings.smtp_password.strip():
         try:
             await asyncio.to_thread(_send_via_smtp_sync, to_email, code)
-            logger.info("Sent verification code via SMTP")
+            logger.info("Verification email sent via SMTP")
             return True
         except smtplib.SMTPAuthenticationError as exc:
-            logger.error(
-                "SMTP login failed. Check SMTP_USER and SMTP_PASSWORD (code %s)",
-                exc.smtp_code,
-            )
+            logger.error("SMTP authentication failed for %s: %s", settings.smtp_user, exc)
             raise RuntimeError(
-                EMAIL_UNAVAILABLE_MESSAGE
+                "Gmail SMTP login failed. Check SMTP_USER and your 16-character Google App Password in apps/api/.env."
             ) from exc
         except Exception as exc:
-            logger.error("SMTP send failed: %s", type(exc).__name__)
+            logger.error("SMTP send failed for %s: %s", to_email, exc)
             raise RuntimeError(
-                EMAIL_UNAVAILABLE_MESSAGE
+                "Could not send verification email right now. Please try again in a moment."
             ) from exc
 
     # 2. Resend API fallback (if SMTP is not configured)
@@ -121,11 +115,13 @@ async def send_magic_code_email(to_email: str, code: str) -> bool:
                 return True
 
             logger.error(
-                "Resend API rejected delivery (%s). A verified domain is required.",
+                "Resend API rejected delivery to %s (%s): %s",
+                to_email,
                 response.status_code,
+                response.text,
             )
             raise RuntimeError(
-                EMAIL_UNAVAILABLE_MESSAGE
+                "Verification email could not be sent via Resend. Configure Gmail SMTP (SMTP_USER & SMTP_PASSWORD) in apps/api/.env to send to any email address."
             )
 
     return False
