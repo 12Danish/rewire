@@ -26,12 +26,8 @@
       "adaptiveIcon": {
         "backgroundColor": "#F5F0E6"
       },
-      "permissions": [
-        "android.permission.RECORD_AUDIO",
-        "android.permission.MODIFY_AUDIO_SETTINGS",
-        "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
-      ]
+      "versionCode": 1,
+      "allowBackup": false
     },
     "web": {
       "bundler": "metro",
@@ -44,7 +40,14 @@
       "expo-secure-store",
       "expo-asset",
       "expo-web-browser",
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
       [
         "expo-screen-orientation",
         {

@@ -66,3 +66,6 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+# Windows download metadata
+*:Zone.Identifier

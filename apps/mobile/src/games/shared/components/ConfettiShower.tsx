@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Dimensions, StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   SharedValue,
@@ -137,7 +137,7 @@ export function ConfettiShower({
   const [visible, setVisible] = useState(active && !reducedMotion);
   const progress = useSharedValue(0);
   const particles = useMemo(() => buildParticles(28), []);
-  const { width, height } = Dimensions.get('window');
+  const { width, height } = useWindowDimensions();
 
   useEffect(() => {
     if (!active || reducedMotion) {

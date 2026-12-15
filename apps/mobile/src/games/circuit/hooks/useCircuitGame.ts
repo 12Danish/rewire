@@ -64,6 +64,7 @@ export function useCircuitGame({
     computeConnectivity(board).energizedCount
   );
   const bulbHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const igniteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onSolvedRef = useRef(onSolved);
   onSolvedRef.current = onSolved;
   const onTutorialDismissedRef = useRef(onTutorialDismissed);
@@ -74,6 +75,9 @@ export function useCircuitGame({
   useEffect(() => {
     void gameAudio.preloadCircuitSounds();
     return () => {
+      if (igniteTimerRef.current) {
+        clearTimeout(igniteTimerRef.current);
+      }
       if (bulbHoldTimerRef.current) {
         clearTimeout(bulbHoldTimerRef.current);
       }
@@ -121,13 +125,16 @@ export function useCircuitGame({
         const ignitionDelay = reducedMotion ? 40 : 220;
         const holdDuration = reducedMotion ? REDUCED_BULB_HOLD_MS : BULB_HOLD_MS;
 
-        const igniteTimer = setTimeout(() => {
+        igniteTimerRef.current = setTimeout(() => {
           gameAudio.play('circuit_completed');
           gameHaptics.trigger('success', reducedMotion);
         }, ignitionDelay);
 
         bulbHoldTimerRef.current = setTimeout(() => {
-          clearTimeout(igniteTimer);
+          if (igniteTimerRef.current) {
+            clearTimeout(igniteTimerRef.current);
+            igniteTimerRef.current = null;
+          }
           finalizeCompletion();
           const outcome = scoreCircuitCompletion(
             rotated.board.moveCount,
@@ -167,6 +174,10 @@ export function useCircuitGame({
   );
 
   const handleRestart = useCallback(() => {
+    if (igniteTimerRef.current) {
+      clearTimeout(igniteTimerRef.current);
+      igniteTimerRef.current = null;
+    }
     if (bulbHoldTimerRef.current) {
       clearTimeout(bulbHoldTimerRef.current);
       bulbHoldTimerRef.current = null;

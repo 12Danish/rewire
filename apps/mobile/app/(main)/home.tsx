@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import {
   ActivityIndicator,
@@ -57,14 +57,15 @@ export default function JourneyMapScreen() {
   const [containerWidth, setContainerWidth] = useState(winWidth);
   const [viewportHeight, setViewportHeight] = useState(winHeight * 0.72);
   const [canvasOffsetY, setCanvasOffsetY] = useState(96);
-  const [scrollY, setScrollY] = useState(0);
+  const scrollYRef = useRef(0);
+  const [showReturnButton, setShowReturnButton] = useState(false);
   const [worldLayout, setWorldLayout] = useState<JourneyLayout | null>(null);
   const [selectedStage, setSelectedStage] = useState<StageNode | null>(null);
 
   const userId = user?.id ?? null;
 
   useEffect(() => {
-    void soundController.preloadAll();
+    void soundController.preloadCues(['button_tap', 'exercise_complete']);
     return () => {
       if (celebrationTimerRef.current) {
         clearTimeout(celebrationTimerRef.current);
@@ -128,16 +129,25 @@ export default function JourneyMapScreen() {
     }
   }, [worldLayout, pendingCelebration, canvasOffsetY, viewportHeight]);
 
-  const showReturnButton = useMemo(() => {
-    if (!worldLayout || !currentStage) return false;
-    const node = worldLayout.nodes.find(
-      (n) => n.stage.stage_number === currentStage.stage_number
-    );
-    if (!node) return false;
-    const absY = canvasOffsetY + node.cy;
-    // Show Return pill only when active node is well outside the viewport
-    return absY < scrollY + 20 || absY > scrollY + viewportHeight - 16;
-  }, [worldLayout, currentStage, canvasOffsetY, scrollY, viewportHeight]);
+  // Scroll position stays in a ref: the screen re-renders only when the pill toggles
+  const updateReturnButton = useCallback(() => {
+    const isOutsideViewport = () => {
+      if (!worldLayout || !currentStage) return false;
+      const node = worldLayout.nodes.find(
+        (n) => n.stage.stage_number === currentStage.stage_number
+      );
+      if (!node) return false;
+      const absY = canvasOffsetY + node.cy;
+      // Show Return pill only when active node is well outside the viewport
+      const scrollY = scrollYRef.current;
+      return absY < scrollY + 20 || absY > scrollY + viewportHeight - 16;
+    };
+    setShowReturnButton(isOutsideViewport());
+  }, [worldLayout, currentStage, canvasOffsetY, viewportHeight]);
+
+  useLayoutEffect(() => {
+    updateReturnButton();
+  }, [updateReturnButton]);
 
   if (!user) {
     return <Redirect href="/" />;
@@ -184,7 +194,8 @@ export default function JourneyMapScreen() {
   };
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    setScrollY(event.nativeEvent.contentOffset.y);
+    scrollYRef.current = event.nativeEvent.contentOffset.y;
+    updateReturnButton();
   };
 
   return (

@@ -8,6 +8,19 @@ import { useOnboardingStore } from '@/store/onboardingStore';
 
 const PRELOAD_TIMEOUT_MS = 1200;
 
+/** Only the intro's own sounds; each game loads its sounds when it opens. */
+const INTRO_CUES: SoundCueKey[] = [
+  'wordmark_sweep',
+  'scene_swoosh',
+  'noodle_pop',
+  'noodle_idle',
+  'noodle_jump',
+  'noodle_fall',
+  'natural_ignite',
+  'cta_arrive',
+  'button_tap',
+];
+
 export function useIntroAudio() {
   const [ready, setReady] = useState(false);
   const soundMuted = useOnboardingStore((s) => s.soundMuted);
@@ -24,7 +37,7 @@ export function useIntroAudio() {
 
     Promise.all([
       Asset.loadAsync(Object.values(NOODLE_SPRITES)).catch(() => []),
-      soundController.preloadAll().catch(() => undefined),
+      soundController.preloadCues(INTRO_CUES).catch(() => undefined),
     ]).finally(() => {
       clearTimeout(timeout);
       if (mounted) setReady(true);

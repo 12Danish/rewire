@@ -76,8 +76,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const user = await fetchMe(saved);
       const mergedUser = await syncGuestAndMergeUser(saved, user);
       set({ token: saved, user: mergedUser, hydrated: true });
-    } catch {
-      await clearToken();
+    } catch (err) {
+      // Only a rejected session signs the user out. After a network or server
+      // error the saved token is kept, so the next launch can restore it.
+      if ((err as { status?: number })?.status === 401) {
+        await clearToken().catch(() => undefined);
+      }
       set({ token: null, user: null, hydrated: true });
     }
   },

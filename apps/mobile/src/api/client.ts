@@ -292,14 +292,24 @@ export interface GuestSyncResponse {
   streak_days: number;
 }
 
+const DEFAULT_TIMEOUT_MS = 20_000;
+/** The server sends the email before it answers, so allow more time. */
+const EMAIL_TIMEOUT_MS = 30_000;
+/** App launch waits on this call behind a spinner. */
+const LAUNCH_TIMEOUT_MS = 10_000;
+
+const CONNECTION_ERROR_MESSAGE =
+  "Can't connect right now. Check your internet and try again.";
+
 export async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
-  token?: string | null
+  token?: string | null,
+  timeoutMs = DEFAULT_TIMEOUT_MS
 ): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    'bypass-tunnel-reminder': 'true',
+    ...(__DEV__ ? { 'bypass-tunnel-reminder': 'true' } : {}),
     ...(options.headers as Record<string, string> | undefined),
   };
 
@@ -307,23 +317,29 @@ export async function apiFetch<T>(
     headers.Authorization = `Bearer ${token}`;
   }
 
+  // The timer covers the whole exchange, including reading the body
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   let response: Response;
+  let body: string;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       ...options,
       headers,
+      signal: controller.signal,
     });
+    body = await response.text();
   } catch {
-    throw new Error(
-      `Cannot reach rewire. API at ${API_BASE_URL}. Make sure FastAPI is running.`
-    );
+    throw new Error(CONNECTION_ERROR_MESSAGE);
+  } finally {
+    clearTimeout(timer);
   }
 
   if (!response.ok) {
     let message = response.statusText || `Request failed (${response.status})`;
     let hasJsonDetail = false;
     try {
-      const data = await response.json();
+      const data = JSON.parse(body);
       if (typeof data?.detail === 'string') {
         message = data.detail;
         hasJsonDetail = true;
@@ -342,7 +358,7 @@ export async function apiFetch<T>(
       !hasJsonDetail &&
       (response.status === 502 || response.status === 503 || response.status === 504)
     ) {
-      message = `Cannot reach rewire. API (${response.status}). Restart FastAPI & the API tunnel, then try again.`;
+      message = CONNECTION_ERROR_MESSAGE;
     }
 
     const err = new Error(message) as Error & { status?: number };
@@ -350,7 +366,7 @@ export async function apiFetch<T>(
     throw err;
   }
 
-  return (await response.json()) as T;
+  return JSON.parse(body) as T;
 }
 
 export function fetchHealth(): Promise<HealthResponse> {
@@ -358,10 +374,15 @@ export function fetchHealth(): Promise<HealthResponse> {
 }
 
 export function requestMagicCode(email: string): Promise<RequestCodeResponse> {
-  return apiFetch<RequestCodeResponse>('/auth/request-code', {
-    method: 'POST',
-    body: JSON.stringify({ email }),
-  });
+  return apiFetch<RequestCodeResponse>(
+    '/auth/request-code',
+    {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    },
+    null,
+    EMAIL_TIMEOUT_MS
+  );
 }
 
 export function verifyMagicCode(
@@ -375,7 +396,12 @@ export function verifyMagicCode(
 }
 
 export function fetchMe(token: string): Promise<AuthUser> {
-  return apiFetch<AuthUser>('/auth/me', { method: 'GET' }, token);
+  return apiFetch<AuthUser>(
+    '/auth/me',
+    { method: 'GET' },
+    token,
+    LAUNCH_TIMEOUT_MS
+  );
 }
 
 export function updateProfileApi(
