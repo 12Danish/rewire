@@ -73,15 +73,20 @@ async def request_code(
         email_sent = await send_magic_code_email(email, code)
     except RuntimeError as exc:
         raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(exc),
         ) from exc
 
-    dev_code = code if (not email_sent and settings.app_env == "development") else None
+    if not email_sent:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Email delivery is not configured. Set SMTP_USER and SMTP_PASSWORD in apps/api/.env.",
+        )
+
     return RequestCodeResponse(
         requires_code=True,
-        email_sent=email_sent,
-        dev_code=dev_code,
+        email_sent=True,
+        dev_code=None,
     )
 
 

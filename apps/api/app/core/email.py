@@ -40,9 +40,13 @@ def _build_magic_code_html(code: str) -> str:
 
 
 def _send_via_smtp_sync(to_email: str, code: str) -> None:
+    smtp_user = settings.smtp_user.strip()
+    # Google App Passwords are often pasted with spaces ("abcd efgh ijkl mnop")
+    smtp_password = settings.smtp_password.replace(" ", "").strip()
+
     msg = MIMEMultipart("alternative")
     from_addr = (
-        f"rewire. <{settings.smtp_user}>"
+        f"rewire. <{smtp_user}>"
         if "onboarding@resend.dev" in settings.email_from or not settings.email_from
         else settings.email_from
     )
@@ -57,40 +61,40 @@ def _send_via_smtp_sync(to_email: str, code: str) -> None:
     msg.attach(MIMEText(plain, "plain", "utf-8"))
     msg.attach(MIMEText(_build_magic_code_html(code), "html", "utf-8"))
 
-    with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=12) as server:
+    with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as server:
         if settings.smtp_use_tls:
             server.starttls()
-        server.login(settings.smtp_user, settings.smtp_password)
-        server.sendmail(settings.smtp_user, [to_email], msg.as_string())
+        server.login(smtp_user, smtp_password)
+        server.sendmail(smtp_user, [to_email], msg.as_string())
 
 
 async def send_magic_code_email(to_email: str, code: str) -> bool:
     """
-    Send a 6-digit verification code to any recipient email address.
+    Send a 6-digit verification code via real email delivery.
 
     Delivery priority:
-    1. SMTP (e.g., Gmail App Password — free, up to 500 emails/day to ANY recipient, no domain required).
-    2. Resend API (works for any recipient with a verified domain, or account owner on onboarding@resend.dev).
-    3. Graceful dev fallback: logs the code and returns False so the verify screen can still complete
-       signup without throwing a 502 error when Resend's sandbox blocks a third-party address.
+    1. Gmail / SMTP (free up to 500 emails/day to ANY email address, no custom domain needed).
+    2. Resend API (requires verified custom domain for third-party recipients).
     """
-    # 1. SMTP (sends real emails to ANY address)
-    if settings.smtp_user and settings.smtp_password:
+    # 1. SMTP (primary — delivers real emails to any recipient address)
+    if settings.smtp_user.strip() and settings.smtp_password.strip():
         try:
             await asyncio.to_thread(_send_via_smtp_sync, to_email, code)
             logger.info("Sent verification code via SMTP to %s", to_email)
             return True
+        except smtplib.SMTPAuthenticationError as exc:
+            logger.error("SMTP authentication failed for %s: %s", settings.smtp_user, exc)
+            raise RuntimeError(
+                "Gmail SMTP login failed. Check SMTP_USER and your 16-character Google App Password in apps/api/.env."
+            ) from exc
         except Exception as exc:
             logger.error("SMTP send failed for %s: %s", to_email, exc)
-            if settings.app_env != "development":
-                raise RuntimeError(
-                    "Failed to send verification email via SMTP. Check SMTP credentials."
-                ) from exc
-            print(f"\n[rewire.] SMTP fallback code for {to_email}: {code}\n", flush=True)
-            return False
+            raise RuntimeError(
+                "Could not send verification email right now. Please try again in a moment."
+            ) from exc
 
-    # 2. Resend API
-    if settings.resend_api_key:
+    # 2. Resend API fallback (if SMTP is not configured)
+    if settings.resend_api_key.strip():
         payload = {
             "from": settings.email_from,
             "to": [to_email],
@@ -110,30 +114,14 @@ async def send_magic_code_email(to_email: str, code: str) -> bool:
             if response.status_code < 400:
                 return True
 
-            logger.warning(
+            logger.error(
                 "Resend API rejected delivery to %s (%s): %s",
                 to_email,
                 response.status_code,
                 response.text,
             )
-            # In dev/demo mode, fall back gracefully when Resend sandbox blocks non-owner emails (403)
-            if settings.app_env == "development":
-                print(
-                    f"\n[rewire.] Resend sandbox fallback code for {to_email}: {code}\n",
-                    flush=True,
-                )
-                return False
-
             raise RuntimeError(
-                f"Failed to send verification email via Resend ({response.status_code}). "
-                "Verify a sending domain in Resend or configure SMTP_USER/SMTP_PASSWORD."
+                "Verification email could not be sent via Resend. Configure Gmail SMTP (SMTP_USER & SMTP_PASSWORD) in apps/api/.env to send to any email address."
             )
 
-    # 3. Local dev fallback (no email provider configured)
-    logger.warning(
-        "[DEV EMAIL FALLBACK] No SMTP or RESEND_API_KEY configured. Magic code for %s is: %s",
-        to_email,
-        code,
-    )
-    print(f"\n[rewire.] Magic code for {to_email}: {code}\n", flush=True)
     return False

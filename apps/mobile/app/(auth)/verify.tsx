@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppText, Button, Input, Surface, Wordmark } from '@/components';
+import { AppText, Button, Input, Wordmark } from '@/components';
 import { useAuthStore } from '@/store/authStore';
 import { colors, layout, spacing } from '@/theme';
 
@@ -18,8 +18,6 @@ export default function VerifyCodeScreen() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const pendingEmail = useAuthStore((s) => s.pendingEmail);
-  const emailSent = useAuthStore((s) => s.emailSent);
-  const devCode = useAuthStore((s) => s.devCode);
   const loading = useAuthStore((s) => s.loading);
   const storeError = useAuthStore((s) => s.error);
   const verifyCode = useAuthStore((s) => s.verifyCode);
@@ -111,35 +109,9 @@ export default function VerifyCodeScreen() {
             </AppText>
             <AppText variant="pageHeading">Check your inbox</AppText>
             <AppText variant="body" tone="secondary">
-              {emailSent
-                ? `We sent a 6-digit code to ${pendingEmail}. You’ll only need to verify once.`
-                : `Enter the 6-digit code for ${pendingEmail}. You’ll only need to verify once.`}
+              We sent a 6-digit code to {pendingEmail}. Check your inbox (or
+              spam folder) to verify your email once.
             </AppText>
-
-            {devCode ? (
-              <Surface tone="stone" style={styles.devBanner}>
-                <View style={styles.flex}>
-                  <AppText variant="label" tone="secondary">
-                    INSTANT VERIFICATION CODE
-                  </AppText>
-                  <AppText variant="cardHeading" tone="cobalt">
-                    Code: {devCode}
-                  </AppText>
-                </View>
-                <Pressable
-                  onPress={() => {
-                    setCode(devCode);
-                    setLocalError(null);
-                    clearError();
-                  }}
-                  hitSlop={8}
-                >
-                  <AppText variant="button" tone="cobalt">
-                    Fill
-                  </AppText>
-                </Pressable>
-              </Surface>
-            ) : null}
 
             <View style={styles.form}>
               <Input
@@ -211,12 +183,6 @@ const styles = StyleSheet.create({
   },
   content: {
     gap: spacing.sm,
-  },
-  devBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    marginTop: spacing.xs,
   },
   form: {
     marginTop: spacing.xs,
