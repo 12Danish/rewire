@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Href, Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CompleteStageResponse } from '@/api/client';
@@ -22,7 +22,7 @@ import {
 import { StageCompletionCelebration } from '@/games/shared/components';
 import { useAuthStore } from '@/store/authStore';
 import { useProgressStore } from '@/store/progressStore';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, radius, spacing, useResponsiveLayout } from '@/theme';
 
 const CONFIDENT_NOODLE_IMG = require('../../assets/images/confident-noodle.png');
 
@@ -39,6 +39,8 @@ export default function ExercisePlayerScreen() {
   const loading = useProgressStore((s) => s.loading);
   const error = useProgressStore((s) => s.error);
 
+  const { isCompactPhone, isTablet, screenPaddingX, formColumnStyle } =
+    useResponsiveLayout();
   const isPro = Boolean(user?.is_lifetime_pro || timeline?.is_lifetime_pro);
 
   const [retryKey, setRetryKey] = useState(0);
@@ -179,47 +181,57 @@ export default function ExercisePlayerScreen() {
       return <Redirect href="/paywall" />;
     }
 
+    const teaserNoodleSize = isTablet ? 260 : isCompactPhone ? 170 : 210;
+
     return (
       <SafeAreaView style={styles.safeArea}>
-        <View style={styles.teaserContainer}>
-          <View style={styles.teaserHeader}>
-            <Wordmark size="standard" />
-            <View style={styles.proPill}>
-              <AppText variant="label" tone="inverse">
-                LIFETIME PRO
-              </AppText>
+        <ScrollView
+          contentContainerStyle={[
+            styles.teaserScroll,
+            { paddingHorizontal: screenPaddingX },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={[styles.teaserContainer, formColumnStyle]}>
+            <View style={styles.teaserHeader}>
+              <Wordmark size="standard" />
+              <View style={styles.proPill}>
+                <AppText variant="label" tone="inverse">
+                  LIFETIME PRO
+                </AppText>
+              </View>
+            </View>
+
+            <View style={styles.teaserBody}>
+              <Image
+                source={CONFIDENT_NOODLE_IMG}
+                style={{ width: teaserNoodleSize, height: teaserNoodleSize }}
+                resizeMode="contain"
+                accessibilityLabel="Confident Noodle mascot"
+              />
+
+              <Surface tone="surface" style={styles.teaserCard}>
+                <AppText variant="label" tone="cobalt" style={styles.centerText}>
+                  STAGE 0{stageNumber} · UNLOCKED
+                </AppText>
+                <AppText variant="sectionHeading" style={styles.centerText}>
+                  We promise to build this when we get hired at 8x, so let's wait
+                  until then.
+                </AppText>
+                <AppText variant="body" tone="secondary" style={styles.centerText}>
+                  Hope you liked the demo!
+                </AppText>
+              </Surface>
+            </View>
+
+            <View style={styles.teaserFooter}>
+              <Button
+                label="Back to map"
+                onPress={() => router.replace('/(main)/home')}
+              />
             </View>
           </View>
-
-          <View style={styles.teaserBody}>
-            <Image
-              source={CONFIDENT_NOODLE_IMG}
-              style={styles.confidentNoodle}
-              resizeMode="contain"
-              accessibilityLabel="Confident Noodle mascot"
-            />
-
-            <Surface tone="surface" style={styles.teaserCard}>
-              <AppText variant="label" tone="cobalt" style={styles.centerText}>
-                STAGE 0{stageNumber} · UNLOCKED
-              </AppText>
-              <AppText variant="sectionHeading" style={styles.centerText}>
-                We promise to build this when we get hired at 8x, so let's wait
-                until then.
-              </AppText>
-              <AppText variant="body" tone="secondary" style={styles.centerText}>
-                Hope you liked the demo!
-              </AppText>
-            </Surface>
-          </View>
-
-          <View style={styles.teaserFooter}>
-            <Button
-              label="Back to map"
-              onPress={() => router.replace('/(main)/home')}
-            />
-          </View>
-        </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -364,11 +376,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background.primary,
   },
-  teaserContainer: {
-    flex: 1,
-    paddingHorizontal: layout.screenPaddingX,
+  teaserScroll: {
+    flexGrow: 1,
     paddingTop: spacing.base,
     paddingBottom: spacing.xl,
+  },
+  teaserContainer: {
+    flexGrow: 1,
     justifyContent: 'space-between',
     gap: spacing.lg,
   },
@@ -386,10 +400,6 @@ const styles = StyleSheet.create({
   teaserBody: {
     alignItems: 'center',
     gap: spacing.lg,
-  },
-  confidentNoodle: {
-    width: 210,
-    height: 210,
   },
   teaserCard: {
     width: '100%',

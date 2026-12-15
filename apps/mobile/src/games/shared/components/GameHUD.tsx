@@ -94,6 +94,7 @@ export const GameHUD = React.memo(function GameHUD({
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,

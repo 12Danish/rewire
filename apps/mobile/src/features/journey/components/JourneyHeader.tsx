@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Flame, LogIn, Sparkles } from 'lucide-react-native';
 
 import { AppText, Wordmark } from '@/components';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, radius, spacing, useResponsiveLayout } from '@/theme';
 
 interface JourneyHeaderProps {
   xp: number;
@@ -34,59 +34,63 @@ export function JourneyHeader({
   isGuest = false,
   onPressSignIn,
 }: JourneyHeaderProps) {
+  const { screenPaddingX, dashboardColumnStyle } = useResponsiveLayout();
+
   return (
-    <View style={styles.headerBar}>
-      <Wordmark size="standard" />
+    <View style={[styles.headerBar, { paddingHorizontal: screenPaddingX }]}>
+      <View style={[styles.headerInner, dashboardColumnStyle]}>
+        <Wordmark size="standard" />
 
-      <View style={styles.rightCluster}>
-        {!isGuest ? (
-          <>
-            <View
-              style={styles.metricItem}
-              accessibilityLabel={`${streakDays} day streak`}
-            >
-              <Flame size={17} color={colors.brand.vermilion} strokeWidth={2.3} />
-              <AppText variant="button" tone="primary" style={styles.tabular}>
-                {streakDays}
-              </AppText>
-            </View>
+        <View style={styles.rightCluster}>
+          {!isGuest ? (
+            <>
+              <View
+                style={styles.metricItem}
+                accessibilityLabel={`${streakDays} day streak`}
+              >
+                <Flame size={17} color={colors.brand.vermilion} strokeWidth={2.3} />
+                <AppText variant="button" tone="primary" style={styles.tabular}>
+                  {streakDays}
+                </AppText>
+              </View>
 
-            <View
-              style={styles.metricItem}
-              accessibilityLabel={`${xp} total XP`}
-            >
-              <Sparkles size={17} color={colors.brand.cobalt} strokeWidth={2.3} />
-              <AppText variant="button" tone="cobalt" style={styles.tabular}>
-                {formatXpCompact(xp)}
-              </AppText>
-            </View>
-          </>
-        ) : (
-          <>
-            <View
-              style={styles.metricItem}
-              accessibilityLabel={`${xp} provisional XP`}
-            >
-              <Sparkles size={16} color={colors.brand.cobalt} strokeWidth={2.3} />
-              <AppText variant="button" tone="cobalt" style={styles.tabular}>
-                {formatXpCompact(xp)} XP
-              </AppText>
-            </View>
+              <View
+                style={styles.metricItem}
+                accessibilityLabel={`${xp} total XP`}
+              >
+                <Sparkles size={17} color={colors.brand.cobalt} strokeWidth={2.3} />
+                <AppText variant="button" tone="cobalt" style={styles.tabular}>
+                  {formatXpCompact(xp)}
+                </AppText>
+              </View>
+            </>
+          ) : (
+            <>
+              <View
+                style={styles.metricItem}
+                accessibilityLabel={`${xp} provisional XP`}
+              >
+                <Sparkles size={16} color={colors.brand.cobalt} strokeWidth={2.3} />
+                <AppText variant="button" tone="cobalt" style={styles.tabular}>
+                  {formatXpCompact(xp)} XP
+                </AppText>
+              </View>
 
-            <Pressable
-              onPress={onPressSignIn}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Sign in or save progress"
-              style={({ pressed }) => [styles.signInButton, pressed && styles.pressed]}
-            >
-              <LogIn size={14} color={colors.brand.cobalt} strokeWidth={2.3} />
-              <AppText variant="caption" tone="cobalt">
-                Save
-              </AppText>
-            </Pressable>
-          </>
-        )}
+              <Pressable
+                onPress={onPressSignIn}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Sign in or save progress"
+                style={({ pressed }) => [styles.signInButton, pressed && styles.pressed]}
+              >
+                <LogIn size={14} color={colors.brand.cobalt} strokeWidth={2.3} />
+                <AppText variant="caption" tone="cobalt">
+                  Save
+                </AppText>
+              </Pressable>
+            </>
+          )}
+        </View>
       </View>
     </View>
   );
@@ -94,14 +98,15 @@ export function JourneyHeader({
 
 const styles = StyleSheet.create({
   headerBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: layout.screenPaddingX,
     paddingVertical: spacing.sm,
     backgroundColor: colors.map.headerBg,
     borderBottomWidth: 1,
     borderBottomColor: colors.map.headerBorder,
+  },
+  headerInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   rightCluster: {
     flexDirection: 'row',

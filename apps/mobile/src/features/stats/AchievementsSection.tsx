@@ -16,7 +16,7 @@ import {
 
 import { AchievementItem } from '@/api/client';
 import { AppText, Button, ProgressBar, Surface } from '@/components';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, radius, spacing, useResponsiveLayout } from '@/theme';
 
 export function AchievementBadgeIcon({
   iconKey,
@@ -77,6 +77,7 @@ interface AchievementsSectionProps {
 }
 
 export function AchievementsSection({ achievements }: AchievementsSectionProps) {
+  const { height, screenPaddingX, sheetContainerStyle } = useResponsiveLayout();
   const [modalVisible, setModalVisible] = useState(false);
 
   const previewItems = useMemo(() => {
@@ -175,7 +176,13 @@ export function AchievementsSection({ achievements }: AchievementsSectionProps) 
             style={styles.backdrop}
             onPress={() => setModalVisible(false)}
           />
-          <View style={styles.sheet}>
+          <View
+            style={[
+              styles.sheet,
+              sheetContainerStyle,
+              { paddingHorizontal: screenPaddingX },
+            ]}
+          >
             <SafeAreaView edges={['bottom']} style={styles.safeInner}>
               <View style={styles.handle} />
               <View style={styles.modalHeader}>
@@ -197,7 +204,7 @@ export function AchievementsSection({ achievements }: AchievementsSectionProps) 
               </View>
 
               <ScrollView
-                style={styles.scrollList}
+                style={{ maxHeight: Math.min(480, Math.round(height * 0.54)) }}
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
               >
@@ -363,7 +370,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    paddingHorizontal: layout.screenPaddingX,
     paddingTop: spacing.sm,
     maxHeight: '88%',
   },

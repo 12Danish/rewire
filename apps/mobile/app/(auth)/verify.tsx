@@ -13,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText, Button, Wordmark } from '@/components';
 import { useAuthStore } from '@/store/authStore';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, radius, spacing, useResponsiveLayout } from '@/theme';
 
 const RESEND_COOLDOWN_SECONDS = 30;
 const OTP_SLOTS = [0, 1, 2, 3, 4, 5] as const;
@@ -28,6 +28,8 @@ export default function VerifyCodeScreen() {
   const resendCode = useAuthStore((s) => s.resendCode);
   const clearError = useAuthStore((s) => s.clearError);
 
+  const { isSmallWidth, isTablet, screenPaddingX, formColumnStyle } =
+    useResponsiveLayout();
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [code, setCode] = useState('');
   const [focused, setFocused] = useState(true);
@@ -105,11 +107,15 @@ export default function VerifyCodeScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
-          contentContainerStyle={styles.container}
+          contentContainerStyle={[
+            styles.container,
+            { paddingHorizontal: screenPaddingX },
+          ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.topBar}>
+          <View style={[styles.column, formColumnStyle]}>
+            <View style={styles.topBar}>
             <Pressable
               onPress={() => router.back()}
               hitSlop={12}
@@ -143,9 +149,12 @@ export default function VerifyCodeScreen() {
                 onPress={() => inputRef.current?.focus()}
                 accessibilityRole="button"
                 accessibilityLabel="Enter 6-digit verification code"
-                style={styles.otpWrapper}
+                style={[styles.otpWrapper, isTablet && styles.otpWrapperTablet]}
               >
-                <View pointerEvents="none" style={styles.otpRow}>
+                <View
+                  pointerEvents="none"
+                  style={[styles.otpRow, isSmallWidth && styles.otpRowCompact]}
+                >
                   {OTP_SLOTS.map((idx) => {
                     const digit = code[idx] ?? '';
                     const isActive = focused && idx === activeSlotIndex;
@@ -154,6 +163,7 @@ export default function VerifyCodeScreen() {
                         key={idx}
                         style={[
                           styles.otpBox,
+                          isSmallWidth && styles.otpBoxCompact,
                           isActive && styles.otpBoxActive,
                           Boolean(errorText) && styles.otpBoxError,
                         ]}
@@ -242,6 +252,7 @@ export default function VerifyCodeScreen() {
               )}
             </View>
           </View>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -258,9 +269,11 @@ const styles = StyleSheet.create({
   },
   container: {
     flexGrow: 1,
-    paddingHorizontal: layout.screenPaddingX,
     paddingTop: spacing.sm,
     paddingBottom: spacing.xl,
+  },
+  column: {
+    flexGrow: 1,
     justifyContent: 'flex-start',
     gap: spacing.lg,
   },
@@ -283,11 +296,17 @@ const styles = StyleSheet.create({
     position: 'relative',
     width: '100%',
   },
+  otpWrapperTablet: {
+    maxWidth: 420,
+  },
   otpRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
+  },
+  otpRowCompact: {
+    gap: 6,
   },
   otpBox: {
     flex: 1,
@@ -298,6 +317,9 @@ const styles = StyleSheet.create({
     borderColor: colors.border.default,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  otpBoxCompact: {
+    height: 52,
   },
   otpBoxActive: {
     borderColor: colors.brand.cobalt,

@@ -15,7 +15,7 @@ import { AchievementBadgeIcon } from '@/features/stats';
 import { StageCompletionContract } from '@/games/core';
 import { gameAudio } from '@/games/shared/feedback/gameAudio';
 import { gameHaptics } from '@/games/shared/feedback/gameHaptics';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, radius, spacing, useResponsiveLayout } from '@/theme';
 
 import { AnimatedRewardStarsRow } from './AnimatedRewardStar';
 import { ConfettiShower } from './ConfettiShower';
@@ -47,6 +47,10 @@ export function StageCompletionCelebration({
   onUpgradePro,
 }: StageCompletionCelebrationProps) {
   const reducedMotion = Boolean(useReducedMotion());
+  const { isCompactPhone, isTablet, screenPaddingX, formColumnStyle } =
+    useResponsiveLayout();
+  const mascotSize = isTablet ? 186 : isCompactPhone ? 132 : 158;
+  const starSize = isTablet ? 72 : isCompactPhone ? 54 : 64;
   const passed = contract.earnedStars > 0;
   const firedRef = useRef(false);
 
@@ -84,35 +88,39 @@ export function StageCompletionCelebration({
       <ConfettiShower active={passed} />
 
       <ScrollView
-        contentContainerStyle={styles.container}
+        contentContainerStyle={[
+          styles.container,
+          { paddingHorizontal: screenPaddingX },
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.topRow}>
-          <Wordmark size="standard" />
-          <View style={passed ? styles.completePill : styles.retryPill}>
-            <AppText variant="label" tone="inverse">
-              {passed ? `${contract.stageLabel} COMPLETE` : 'TRY AGAIN'}
-            </AppText>
+        <View style={[styles.column, formColumnStyle]}>
+          <View style={styles.topRow}>
+            <Wordmark size="standard" />
+            <View style={passed ? styles.completePill : styles.retryPill}>
+              <AppText variant="label" tone="inverse">
+                {passed ? `${contract.stageLabel} COMPLETE` : 'TRY AGAIN'}
+              </AppText>
+            </View>
           </View>
-        </View>
 
-        <View style={styles.body}>
-          <Animated.View style={[styles.heroBlock, heroAnimStyle]}>
-            <Image
-              source={passed ? NOODLE_CELEBRATE_IMG : NOODLE_SAD_IMG}
-              style={styles.mascot}
-              resizeMode="contain"
-              accessibilityLabel={
-                passed ? 'Noodle mascot celebrating' : 'Sad Noodle mascot'
-              }
-            />
-            <AnimatedRewardStarsRow
-              stars={contract.earnedStars}
-              maxStars={contract.maxStars}
-              size={64}
-              animate={passed}
-            />
-          </Animated.View>
+          <View style={styles.body}>
+            <Animated.View style={[styles.heroBlock, heroAnimStyle]}>
+              <Image
+                source={passed ? NOODLE_CELEBRATE_IMG : NOODLE_SAD_IMG}
+                style={{ width: mascotSize, height: mascotSize }}
+                resizeMode="contain"
+                accessibilityLabel={
+                  passed ? 'Noodle mascot celebrating' : 'Sad Noodle mascot'
+                }
+              />
+              <AnimatedRewardStarsRow
+                stars={contract.earnedStars}
+                maxStars={contract.maxStars}
+                size={starSize}
+                animate={passed}
+              />
+            </Animated.View>
 
           <View style={styles.headlineWrap}>
             <AppText variant="pageHeading" style={styles.centerText}>
@@ -329,6 +337,7 @@ export function StageCompletionCelebration({
             </>
           )}
         </View>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -341,9 +350,11 @@ const styles = StyleSheet.create({
   },
   container: {
     flexGrow: 1,
-    paddingHorizontal: layout.screenPaddingX,
     paddingTop: spacing.base,
     paddingBottom: spacing['2xl'],
+  },
+  column: {
+    flexGrow: 1,
     justifyContent: 'space-between',
     gap: spacing.lg,
   },
@@ -372,10 +383,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
   },
-  mascot: {
-    width: 158,
-    height: 158,
-  },
   headlineWrap: {
     alignItems: 'center',
     gap: spacing.xs,
@@ -384,7 +391,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   subtitle: {
-    maxWidth: 310,
+    maxWidth: 360,
   },
   metricsCard: {
     gap: spacing.md,

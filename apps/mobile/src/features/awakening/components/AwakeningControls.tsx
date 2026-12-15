@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Volume2, VolumeX } from 'lucide-react-native';
 
 import { AppText } from '@/components';
-import { colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing, useResponsiveLayout } from '@/theme';
 
 interface AwakeningControlsProps {
   muted: boolean;
@@ -20,6 +20,7 @@ export function AwakeningControls({
   onSkip,
 }: AwakeningControlsProps) {
   const insets = useSafeAreaInsets();
+  const { screenPaddingX } = useResponsiveLayout();
 
   return (
     <View
@@ -28,6 +29,8 @@ export function AwakeningControls({
         styles.overlay,
         {
           top: Math.max(insets.top, spacing.sm) + spacing.sm,
+          left: screenPaddingX,
+          right: screenPaddingX,
         },
       ]}
     >

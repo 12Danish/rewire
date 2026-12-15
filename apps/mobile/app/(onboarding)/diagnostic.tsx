@@ -7,7 +7,7 @@ import { DiagnosticSubmitPayload } from '@/api/client';
 import { AppText, Button, ProgressBar, Wordmark } from '@/components';
 import { useAuthStore } from '@/store/authStore';
 import { useProgressStore } from '@/store/progressStore';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, radius, spacing, useResponsiveLayout } from '@/theme';
 
 interface OptionItem {
   value: string;
@@ -74,6 +74,7 @@ export default function DiagnosticScreen() {
   const loading = useProgressStore((s) => s.loading);
   const error = useProgressStore((s) => s.error);
 
+  const { screenPaddingX, formColumnStyle } = useResponsiveLayout();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Partial<DiagnosticSubmitPayload>>({});
 
@@ -116,10 +117,14 @@ export default function DiagnosticScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView
-        contentContainerStyle={styles.container}
+        contentContainerStyle={[
+          styles.container,
+          { paddingHorizontal: screenPaddingX },
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.topSection}>
+        <View style={[styles.column, formColumnStyle]}>
+          <View style={styles.topSection}>
           <View style={styles.headerRow}>
             {step > 0 ? (
               <Pressable
@@ -164,6 +169,7 @@ export default function DiagnosticScreen() {
                     <AppText
                       variant="cardHeading"
                       tone={isSelected ? 'cobalt' : 'primary'}
+                      style={styles.optionTitle}
                     >
                       {opt.label}
                     </AppText>
@@ -201,6 +207,7 @@ export default function DiagnosticScreen() {
             loading={loading}
           />
         </View>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -213,9 +220,11 @@ const styles = StyleSheet.create({
   },
   container: {
     flexGrow: 1,
-    paddingHorizontal: layout.screenPaddingX,
     paddingTop: spacing.base,
     paddingBottom: spacing['2xl'],
+  },
+  column: {
+    flexGrow: 1,
     justifyContent: 'space-between',
     gap: spacing.xl,
   },
@@ -251,6 +260,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
+  },
+  optionTitle: {
+    flex: 1,
   },
   radioOuter: {
     width: 22,

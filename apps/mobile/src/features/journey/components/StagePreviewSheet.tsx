@@ -18,7 +18,7 @@ import { Crown, Lock, SkipForward, Sparkles, Star, X } from 'lucide-react-native
 
 import { StageNode } from '@/api/client';
 import { AppText, Button } from '@/components';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, radius, spacing, useResponsiveLayout } from '@/theme';
 import { getStageMeta, getStars } from '../stageMeta';
 import { StageIcon } from './StageIcon';
 import { StageStars } from './StageStars';
@@ -45,6 +45,7 @@ export function StagePreviewSheet({
   onReplayGuestStage1,
 }: StagePreviewSheetProps) {
   const reducedMotion = Boolean(useReducedMotion());
+  const { screenPaddingX, sheetContainerStyle } = useResponsiveLayout();
   const backdropOpacity = useSharedValue(0);
   const sheetTranslateY = useSharedValue(340);
   const dragOffsetY = useSharedValue(0);
@@ -141,7 +142,12 @@ export function StagePreviewSheet({
         </Animated.View>
 
         <Animated.View
-          style={[styles.sheetWrap, sheetStyle]}
+          style={[
+            styles.sheetWrap,
+            sheetContainerStyle,
+            { paddingHorizontal: screenPaddingX },
+            sheetStyle,
+          ]}
           {...panResponder.panHandlers}
         >
           <SafeAreaView edges={['bottom']} style={styles.sheetSafe}>
@@ -381,7 +387,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     borderTopWidth: 1,
     borderColor: colors.map.headerBorder,
-    paddingHorizontal: layout.screenPaddingX,
     paddingTop: spacing.sm,
   },
   sheetSafe: {

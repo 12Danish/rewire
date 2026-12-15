@@ -9,8 +9,17 @@
     "backgroundColor": "#F5F0E6",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": false,
-      "bundleIdentifier": "com.rewire.app"
+      "supportsTablet": true,
+      "requireFullScreen": true,
+      "bundleIdentifier": "com.rewire.app",
+      "infoPlist": {
+        "UISupportedInterfaceOrientations": [
+          "UIInterfaceOrientationPortrait"
+        ],
+        "UISupportedInterfaceOrientations~ipad": [
+          "UIInterfaceOrientationPortrait"
+        ]
+      }
     },
     "android": {
       "package": "com.rewire.app",
@@ -29,7 +38,13 @@
       "expo-secure-store",
       "expo-asset",
       "expo-web-browser",
-      "expo-audio"
+      "expo-audio",
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "PORTRAIT_UP"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

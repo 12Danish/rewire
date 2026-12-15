@@ -7,8 +7,9 @@ import {
   useFonts,
 } from '@expo-google-fonts/inter';
 import { Stack } from 'expo-router';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -34,6 +35,16 @@ export default function RootLayout() {
     void Promise.all([hydrateAuth(), hydrateOnboarding()]);
   }, [hydrateAuth, hydrateOnboarding]);
 
+  // Enforce strict portrait-only orientation on phones, tablets, and iPads
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    void ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.PORTRAIT_UP
+    ).catch(() => {
+      // Ignore on unsupported simulators/environments
+    });
+  }, []);
+
   if (!fontsLoaded || !authHydrated || !onboardingHydrated) {
     return (
       <View style={styles.loader}>
@@ -49,6 +60,7 @@ export default function RootLayout() {
         <Stack
           screenOptions={{
             headerShown: false,
+            orientation: 'portrait_up',
             contentStyle: { backgroundColor: colors.background.primary },
           }}
         />

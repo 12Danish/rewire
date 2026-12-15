@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   Extrapolation,
@@ -15,7 +15,7 @@ import {
   REDUCED_TIMELINE_MS,
   TIMELINE_MS,
 } from '@/features/awakening/constants';
-import { spacing } from '@/theme';
+import { spacing, useResponsiveLayout } from '@/theme';
 
 interface NoodleSceneProps {
   elapsedMs: SharedValue<number>;
@@ -23,8 +23,12 @@ interface NoodleSceneProps {
 }
 
 export function NoodleScene({ elapsedMs, reducedMotion }: NoodleSceneProps) {
-  const { width, height } = useWindowDimensions();
-  const noodleSize = Math.min(220, Math.round(width * 0.52));
+  const { width, height, isCompactPhone, isTablet } = useResponsiveLayout();
+  const noodleSize = isTablet
+    ? Math.min(290, Math.round(width * 0.34))
+    : isCompactPhone
+      ? Math.min(180, Math.round(width * 0.48))
+      : Math.min(220, Math.round(width * 0.52));
 
   // UI-thread pose index: 0 = idle, 1 = crouch, 2 = jump
   const poseIndex = useDerivedValue<number>(() => {
@@ -276,9 +280,16 @@ export function NoodleScene({ elapsedMs, reducedMotion }: NoodleSceneProps) {
           <AnimatedNoodle size={noodleSize} poseIndex={poseIndex} />
         </Animated.View>
 
-        <View style={styles.dialogueBox}>
+        <View style={[styles.dialogueBox, isTablet && styles.dialogueBoxTablet]}>
           <Animated.View style={dialogue1Style}>
-            <AppText variant="heroHeading" style={styles.dialogueLine1}>
+            <AppText
+              variant="heroHeading"
+              style={[
+                styles.dialogueLine1,
+                isCompactPhone && styles.dialogueLine1Compact,
+                isTablet && styles.dialogueLine1Tablet,
+              ]}
+            >
               Let’s give AI a quick break
             </AppText>
           </Animated.View>
@@ -287,7 +298,11 @@ export function NoodleScene({ elapsedMs, reducedMotion }: NoodleSceneProps) {
             <AppText
               variant="heroHeading"
               tone="cobalt"
-              style={styles.dialogueLine2}
+              style={[
+                styles.dialogueLine2,
+                isCompactPhone && styles.dialogueLine2Compact,
+                isTablet && styles.dialogueLine2Tablet,
+              ]}
             >
               and flex those brain muscles.
             </AppText>
@@ -318,15 +333,36 @@ const styles = StyleSheet.create({
   dialogueBox: {
     alignItems: 'center',
     gap: spacing.xs,
+    maxWidth: 360,
+  },
+  dialogueBoxTablet: {
+    maxWidth: 600,
+    gap: spacing.sm,
   },
   dialogueLine1: {
     fontSize: 28,
     lineHeight: 34,
     textAlign: 'center',
   },
+  dialogueLine1Compact: {
+    fontSize: 24,
+    lineHeight: 30,
+  },
+  dialogueLine1Tablet: {
+    fontSize: 38,
+    lineHeight: 46,
+  },
   dialogueLine2: {
     fontSize: 30,
     lineHeight: 36,
     textAlign: 'center',
+  },
+  dialogueLine2Compact: {
+    fontSize: 26,
+    lineHeight: 32,
+  },
+  dialogueLine2Tablet: {
+    fontSize: 42,
+    lineHeight: 50,
   },
 });

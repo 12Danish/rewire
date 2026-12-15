@@ -16,7 +16,7 @@ import {
 } from '@/api/client';
 import { AppText, ProgressBar, Surface } from '@/components';
 import { NoodleBadge } from '@/illustrations';
-import { colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing, useResponsiveLayout } from '@/theme';
 
 type ComparisonMode = 'weekly' | 'baseline';
 
@@ -49,6 +49,7 @@ function polarPoint(
 }
 
 export function CognitiveRadarCard({ profile }: CognitiveRadarCardProps) {
+  const { isSmallWidth, isTablet } = useResponsiveLayout();
   const [mode, setMode] = useState<ComparisonMode>('weekly');
   const [selectedDim, setSelectedDim] = useState<CognitiveDimensionKey | null>(
     null
@@ -76,11 +77,13 @@ export function CognitiveRadarCard({ profile }: CognitiveRadarCardProps) {
     }
   };
 
-  const chartW = Math.max(250, Math.min(cardInnerWidth, 340));
+  const maxChartW = isTablet ? 440 : 340;
+  const chartW = Math.max(240, Math.min(cardInnerWidth, maxChartW));
   const chartH = Math.round(chartW * 0.86);
   const cx = chartW / 2;
   const cy = chartH / 2;
-  const outerR = Math.max(58, Math.min(cx - 58, cy - 34));
+  const sideLabelReserve = isSmallWidth ? 64 : isTablet ? 74 : 58;
+  const outerR = Math.max(54, Math.min(cx - sideLabelReserve, cy - 36));
 
   const currentPoints = dims.map((d, idx) => {
     if (!d.assessed || d.current_score === null) return null;

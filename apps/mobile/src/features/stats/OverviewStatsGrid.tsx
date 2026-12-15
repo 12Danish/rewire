@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { CheckCircle2, Flame, Sparkles, Star } from 'lucide-react-native';
 
 import { AppText } from '@/components';
-import { colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing, useResponsiveLayout } from '@/theme';
 
 interface OverviewStatsGridProps {
   streakDays: number;
@@ -18,6 +18,7 @@ export function OverviewStatsGrid({
   totalWorkouts,
   totalStars,
 }: OverviewStatsGridProps) {
+  const { isTablet } = useResponsiveLayout();
   const items = [
     {
       key: 'streak',
@@ -61,7 +62,7 @@ export function OverviewStatsGrid({
       {items.map((item) => (
         <View
           key={item.key}
-          style={styles.cell}
+          style={[styles.cell, isTablet && styles.cellTablet]}
           accessibilityLabel={`${item.value} ${item.label}`}
         >
           <View style={[styles.iconWrap, { backgroundColor: item.bgTint }]}>
@@ -94,7 +95,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   cell: {
-    width: '48%',
+    width: '47%',
     flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -105,7 +106,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.base,
-    minWidth: 136,
+    minWidth: 126,
+  },
+  cellTablet: {
+    width: '23%',
+    minWidth: 140,
   },
   iconWrap: {
     width: 34,

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import {
   ActivityIndicator,
-  Dimensions,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Pressable,
@@ -29,7 +28,7 @@ import { soundController } from '@/lib/soundController';
 import { useAuthStore } from '@/store/authStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { useProgressStore } from '@/store/progressStore';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, radius, spacing, useResponsiveLayout } from '@/theme';
 
 const EMPTY_STAGES: StageNode[] = [];
 
@@ -52,12 +51,11 @@ export default function JourneyMapScreen() {
   const hasAutoScrolledRef = useRef(false);
   const celebrationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [containerWidth, setContainerWidth] = useState(
-    Math.min(Dimensions.get('window').width, 480)
-  );
-  const [viewportHeight, setViewportHeight] = useState(
-    Dimensions.get('window').height * 0.72
-  );
+  const { width: winWidth, height: winHeight, screenPaddingX, dashboardColumnStyle } =
+    useResponsiveLayout();
+
+  const [containerWidth, setContainerWidth] = useState(winWidth);
+  const [viewportHeight, setViewportHeight] = useState(winHeight * 0.72);
   const [canvasOffsetY, setCanvasOffsetY] = useState(96);
   const [scrollY, setScrollY] = useState(0);
   const [worldLayout, setWorldLayout] = useState<JourneyLayout | null>(null);
@@ -230,8 +228,8 @@ export default function JourneyMapScreen() {
 
           {/* Compact Post-Stage-2 Lifetime Pro Nudge */}
           {timeline?.should_show_paywall ? (
-            <View style={styles.paywallWrap}>
-              <Surface tone="stone" style={styles.paywallBanner}>
+            <View style={[styles.paywallWrap, { paddingHorizontal: screenPaddingX }]}>
+              <Surface tone="stone" style={[styles.paywallBanner, dashboardColumnStyle]}>
                 <View style={styles.paywallRow}>
                   <NoodleBadge size={54} />
                   <View style={styles.flex}>
@@ -257,8 +255,8 @@ export default function JourneyMapScreen() {
               <ActivityIndicator size="large" color={colors.brand.cobalt} />
             </View>
           ) : error && !timeline ? (
-            <View style={styles.errorWrap}>
-              <Surface tone="surface" style={styles.errorBox}>
+            <View style={[styles.errorWrap, { paddingHorizontal: screenPaddingX }]}>
+              <Surface tone="surface" style={[styles.errorBox, dashboardColumnStyle]}>
                 <AppText variant="body" tone="error">
                   {error}
                 </AppText>
@@ -349,7 +347,6 @@ const styles = StyleSheet.create({
     paddingBottom: spacing['2xl'],
   },
   paywallWrap: {
-    paddingHorizontal: layout.screenPaddingX,
     paddingTop: spacing.xs,
     paddingBottom: spacing.sm,
   },
@@ -366,7 +363,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   errorWrap: {
-    paddingHorizontal: layout.screenPaddingX,
     paddingVertical: spacing.xl,
   },
   errorBox: {

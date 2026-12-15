@@ -3,10 +3,9 @@ import {
   Modal,
   Pressable,
   StyleSheet,
-  useWindowDimensions,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HelpCircle, SkipForward, Sparkles, X } from 'lucide-react-native';
 
 import { AppText, Button } from '@/components';
@@ -14,7 +13,7 @@ import { GameHeader } from '@/games/shared/components';
 import { gameAudio } from '@/games/shared/feedback/gameAudio';
 import { gameHaptics } from '@/games/shared/feedback/gameHaptics';
 import { useOnboardingStore } from '@/store/onboardingStore';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, radius, spacing, useResponsiveLayout } from '@/theme';
 
 import { getProjectedNodeMap } from './config/constellationLayouts';
 import { ECHO_CONFIG, ECHO_ROUNDS_CONFIG } from './config/echoConfig';
@@ -51,7 +50,15 @@ export function EchoGameScreen({
   submitting = false,
   error = null,
 }: EchoGameScreenProps) {
-  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const {
+    width,
+    height,
+    isShortHeight,
+    isTablet,
+    screenPaddingX,
+    gameColumnStyle,
+  } = useResponsiveLayout();
   const soundMuted = useOnboardingStore((s) => s.soundMuted);
   const toggleSoundMuted = useOnboardingStore((s) => s.toggleSoundMuted);
 
@@ -80,12 +87,20 @@ export function EchoGameScreen({
     gameAudio.setMuted(soundMuted);
   }, [soundMuted]);
 
-  // Responsive square board sized to guarantee zero scrolling on 360x800+ phones
+  // Responsive square board sized cleanly from 360x640 compact phones up to 1024x1366 iPad Pro
   const boardSize = useMemo(() => {
-    const horizontalCap = Math.min(width - layout.screenPaddingX * 2, 380);
-    const verticalCap = Math.max(230, height * 0.46);
-    return Math.round(Math.max(230, Math.min(horizontalCap, verticalCap)));
-  }, [width, height]);
+    const safeHeight = height - insets.top - insets.bottom;
+    const horizontalCap = Math.min(
+      width - screenPaddingX * 2,
+      isTablet ? 540 : 392
+    );
+    const reservedVertical = isShortHeight ? 278 : isTablet ? 350 : 308;
+    const verticalCap = Math.min(
+      isTablet ? 540 : 420,
+      Math.max(210, safeHeight - reservedVertical)
+    );
+    return Math.round(Math.max(210, Math.min(horizontalCap, verticalCap)));
+  }, [width, height, insets.top, insets.bottom, screenPaddingX, isTablet, isShortHeight]);
 
   const nodeMap = useMemo(() => getProjectedNodeMap(boardSize), [boardSize]);
 
@@ -171,7 +186,13 @@ export function EchoGameScreen({
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View style={styles.container}>
+      <View
+        style={[
+          styles.container,
+          gameColumnStyle,
+          { paddingHorizontal: screenPaddingX },
+        ]}
+      >
         <View style={styles.topGroup}>
           <GameHeader
             stageLabel="STAGE 02"
@@ -332,7 +353,6 @@ const styles = StyleSheet.create({
   },
   container: {
     flex: 1,
-    paddingHorizontal: layout.screenPaddingX,
     paddingTop: spacing.sm,
     paddingBottom: spacing.base,
     justifyContent: 'space-between',
@@ -409,7 +429,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(23, 23, 23, 0.36)',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: layout.screenPaddingX,
+    paddingHorizontal: spacing.xl,
   },
   modalBackdropPress: {
     position: 'absolute',
@@ -420,7 +440,7 @@ const styles = StyleSheet.create({
   },
   hintCard: {
     width: '100%',
-    maxWidth: 360,
+    maxWidth: 400,
     backgroundColor: colors.background.surface,
     borderRadius: radius.lg,
     borderWidth: 1.5,

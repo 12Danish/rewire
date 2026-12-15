@@ -2,15 +2,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Dimensions,
   Modal,
   Platform,
   Pressable,
-  ScaledSize,
   StyleSheet,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HelpCircle, RotateCcw, RotateCw, SkipForward, X } from 'lucide-react-native';
 
 import { AppText, Button, Surface } from '@/components';
@@ -19,7 +17,7 @@ import { STAGE_ONE_CIRCUIT_PUZZLE } from '@/games/circuit/puzzles/stageOnePuzzle
 import { GameHeader, GameHUD } from '@/games/shared/components';
 import { gameAudio } from '@/games/shared/feedback/gameAudio';
 import { useOnboardingStore } from '@/store/onboardingStore';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, radius, spacing, useResponsiveLayout } from '@/theme';
 
 import { CircuitBoard } from './components/CircuitBoard';
 import { useCircuitGame } from './hooks/useCircuitGame';
@@ -49,19 +47,20 @@ export function CircuitGameScreen({
     (s) => s.markCircuitTutorialDone
   );
 
-  const [windowDims, setWindowDims] = useState(() => Dimensions.get('window'));
+  const insets = useSafeAreaInsets();
+  const {
+    width: winWidth,
+    height: winHeight,
+    isShortHeight,
+    isTablet,
+    screenPaddingX,
+    gameColumnStyle,
+  } = useResponsiveLayout();
   const [hintOpen, setHintOpen] = useState(false);
 
   useEffect(() => {
     gameAudio.setMuted(soundMuted);
   }, [soundMuted]);
-
-  useEffect(() => {
-    const sub = Dimensions.addEventListener('change', ({ window }: { window: ScaledSize }) => {
-      setWindowDims(window);
-    });
-    return () => sub.remove();
-  }, []);
 
   const {
     board,
@@ -126,16 +125,25 @@ export function CircuitGameScreen({
   }, [isInteractive, board.moveCount, handleRestart]);
 
   const stageLabel = `STAGE ${String(puzzle.stageNumber).padStart(2, '0')}`;
+  const boardCapW = isTablet ? 540 : 396;
   const boardMaxWidth = Math.min(
-    windowDims.width - layout.screenPaddingX * 2 - 20,
-    376
+    winWidth - screenPaddingX * 2 - 18,
+    boardCapW
   );
-  // Reserve comfortable vertical breathing room for header, title, HUD, instruction & restart
-  const boardMaxHeight = Math.max(250, windowDims.height - 330);
+  // Reserve accurate vertical room for header, title, HUD, instruction & actions
+  const safeHeight = winHeight - insets.top - insets.bottom;
+  const reservedVertical = isShortHeight ? 265 : isTablet ? 340 : 295;
+  const boardMaxHeight = Math.max(220, safeHeight - reservedVertical);
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View style={styles.container}>
+      <View
+        style={[
+          styles.container,
+          gameColumnStyle,
+          { paddingHorizontal: screenPaddingX },
+        ]}
+      >
         <GameHeader
           stageLabel={stageLabel}
           soundMuted={soundMuted}
@@ -304,7 +312,6 @@ const styles = StyleSheet.create({
   },
   container: {
     flex: 1,
-    paddingHorizontal: layout.screenPaddingX,
     paddingTop: spacing.sm,
     paddingBottom: spacing.base,
     justifyContent: 'space-between',
@@ -402,7 +409,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(23, 23, 23, 0.42)',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: layout.screenPaddingX,
+    paddingHorizontal: spacing.xl,
   },
   hintDismissArea: {
     position: 'absolute',
@@ -413,7 +420,7 @@ const styles = StyleSheet.create({
   },
   hintCard: {
     width: '100%',
-    maxWidth: 340,
+    maxWidth: 400,
     gap: spacing.md,
   },
   hintHeader: {

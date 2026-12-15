@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   Extrapolation,
@@ -14,7 +14,7 @@ import {
   REDUCED_TIMELINE_MS,
   TIMELINE_MS,
 } from '@/features/awakening/constants';
-import { colors, spacing } from '@/theme';
+import { colors, spacing, useResponsiveLayout } from '@/theme';
 
 interface ThoughtSceneProps {
   elapsedMs: SharedValue<number>;
@@ -27,7 +27,7 @@ export function ThoughtScene({
   reducedMotion,
   active,
 }: ThoughtSceneProps) {
-  const { width } = useWindowDimensions();
+  const { width, isSmallWidth, isTablet } = useResponsiveLayout();
 
   const containerStyle = useAnimatedStyle(() => {
     if (reducedMotion) {
@@ -138,15 +138,34 @@ export function ThoughtScene({
     >
       <FloatingDoodles active={active} reducedMotion={reducedMotion} />
 
-      <View style={styles.questionColumn}>
+      <View
+        style={[
+          styles.questionColumn,
+          isTablet && styles.questionColumnTablet,
+        ]}
+      >
         <Animated.View style={[styles.lineWrap, line1Style]}>
-          <AppText variant="heroHeading" style={styles.questionText}>
+          <AppText
+            variant="heroHeading"
+            style={[
+              styles.questionText,
+              isSmallWidth && styles.questionTextCompact,
+              isTablet && styles.questionTextTablet,
+            ]}
+          >
             Ever feel like you’re not
           </AppText>
         </Animated.View>
 
         <Animated.View style={[styles.lineWrap, line2Style]}>
-          <AppText variant="heroHeading" style={styles.questionText}>
+          <AppText
+            variant="heroHeading"
+            style={[
+              styles.questionText,
+              isSmallWidth && styles.questionTextCompact,
+              isTablet && styles.questionTextTablet,
+            ]}
+          >
             using your brain enough
           </AppText>
         </Animated.View>
@@ -155,7 +174,11 @@ export function ThoughtScene({
           <AppText
             variant="heroHeading"
             tone="cobalt"
-            style={styles.emphasisText}
+            style={[
+              styles.emphasisText,
+              isSmallWidth && styles.emphasisTextCompact,
+              isTablet && styles.emphasisTextTablet,
+            ]}
           >
             ever since AI?
           </AppText>
@@ -185,6 +208,10 @@ const styles = StyleSheet.create({
     gap: 2,
     zIndex: 2,
   },
+  questionColumnTablet: {
+    maxWidth: 600,
+    gap: 6,
+  },
   lineWrap: {
     alignItems: 'center',
   },
@@ -194,11 +221,30 @@ const styles = StyleSheet.create({
     letterSpacing: -0.8,
     textAlign: 'center',
   },
+  questionTextCompact: {
+    fontSize: 27,
+    lineHeight: 34,
+    letterSpacing: -0.6,
+  },
+  questionTextTablet: {
+    fontSize: 42,
+    lineHeight: 50,
+    letterSpacing: -1.1,
+  },
   emphasisText: {
     fontSize: 38,
     lineHeight: 44,
     letterSpacing: -1.0,
     textAlign: 'center',
     marginTop: 6,
+  },
+  emphasisTextCompact: {
+    fontSize: 33,
+    lineHeight: 40,
+  },
+  emphasisTextTablet: {
+    fontSize: 52,
+    lineHeight: 60,
+    marginTop: 10,
   },
 });

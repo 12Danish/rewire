@@ -17,7 +17,7 @@ import {
 import { useAuthStore } from '@/store/authStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { useProgressStore } from '@/store/progressStore';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, radius, spacing, useResponsiveLayout } from '@/theme';
 
 function StatsSkeleton() {
   return (
@@ -47,6 +47,7 @@ export default function StatsScreen() {
   const resetProgress = useProgressStore((s) => s.resetProgress);
   const resetForDev = useOnboardingStore((s) => s.resetForDev);
 
+  const { screenPaddingX, dashboardColumnStyle } = useResponsiveLayout();
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -112,10 +113,14 @@ export default function StatsScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView
-        contentContainerStyle={styles.container}
+        contentContainerStyle={[
+          styles.container,
+          { paddingHorizontal: screenPaddingX },
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        <ProfileHeader
+        <View style={[styles.column, dashboardColumnStyle]}>
+          <ProfileHeader
           displayName={displayName}
           isPro={isPro}
           chapterLabel={chapterLabel}
@@ -164,6 +169,7 @@ export default function StatsScreen() {
             <AchievementsSection achievements={stats.achievements} />
           </>
         ) : null}
+        </View>
       </ScrollView>
 
       <MonthlyCalendarSheet
@@ -196,9 +202,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background.primary,
   },
   container: {
-    paddingHorizontal: layout.screenPaddingX,
     paddingTop: spacing.sm,
     paddingBottom: spacing['3xl'],
+  },
+  column: {
     gap: spacing.lg,
   },
   errorCard: {

@@ -230,13 +230,23 @@ export function computeJourneyLayout(
   stages: StageNode[],
   availableWidth: number
 ): JourneyLayout {
-  const contentWidth = Math.max(300, Math.min(availableWidth, 480));
-  const bgHeight = Math.round(contentWidth / BG_ASPECT_RATIO);
+  const contentWidth = Math.max(300, Math.round(availableWidth));
+  const isTablet = contentWidth >= 600;
+  const naturalBgHeight = Math.round(contentWidth / BG_ASPECT_RATIO);
 
-  const topPad = 86;
-  const rowGap = 174;
-  const milestoneExtraGap = 16;
-  const bottomPad = 140;
+  // Keep the illustrated background full-bleed across the entire screen width,
+  // while guiding the winding path inside a balanced central band on tablets.
+  const pathBandWidth = Math.min(contentWidth, 640);
+  const bandOffsetX = (contentWidth - pathBandWidth) / 2;
+
+  const baseNodeRadius = isTablet ? 40 : NODE_RADIUS;
+  const baseMilestoneRadius = isTablet ? 48 : MILESTONE_RADIUS;
+  const topPad = isTablet ? 104 : 86;
+  const rowGap = isTablet
+    ? Math.round(174 + Math.min(contentWidth - 480, 544) * 0.14)
+    : 174;
+  const milestoneExtraGap = isTablet ? 22 : 16;
+  const bottomPad = isTablet ? 176 : 140;
 
   const currentIdx = stages.findIndex((s) => s.status === 'current');
   const noodleNodeIndex =
@@ -244,11 +254,11 @@ export function computeJourneyLayout(
 
   const baseCoords = stages.map((stage, index) => {
     const isMilestone = index === stages.length - 1 && stages.length >= 2;
-    const radius = isMilestone ? MILESTONE_RADIUS : NODE_RADIUS;
+    const radius = isMilestone ? baseMilestoneRadius : baseNodeRadius;
     const xRatio = getXRatio(index);
-    const horizontalMargin = Math.max(radius + 26, contentWidth * 0.17);
-    const usableSpan = contentWidth - horizontalMargin * 2;
-    const cx = Math.round(horizontalMargin + usableSpan * xRatio);
+    const horizontalMargin = Math.max(radius + 26, pathBandWidth * 0.17);
+    const usableSpan = pathBandWidth - horizontalMargin * 2;
+    const cx = Math.round(bandOffsetX + horizontalMargin + usableSpan * xRatio);
     const cy = Math.round(
       topPad + index * rowGap + (isMilestone && index > 0 ? milestoneExtraGap : 0)
     );
@@ -258,9 +268,9 @@ export function computeJourneyLayout(
   const nodes: PositionedStageNode[] = baseCoords.map((item, index) => {
     const { stage, isMilestone, radius, xRatio, cx, cy } = item;
     const noodleSide: 'left' | 'right' = xRatio < 0.48 ? 'right' : 'left';
-    const offset = isMilestone ? 114 : 108;
+    const offset = isMilestone ? (isTablet ? 128 : 114) : isTablet ? 122 : 108;
     const rawNoodleX = noodleSide === 'right' ? cx + offset : cx - offset;
-    const noodleX = Math.max(54, Math.min(contentWidth - 54, rawNoodleX));
+    const noodleX = Math.max(58, Math.min(contentWidth - 58, rawNoodleX));
     const nextCx =
       index + 1 < baseCoords.length ? baseCoords[index + 1].cx : null;
 
@@ -289,7 +299,13 @@ export function computeJourneyLayout(
   });
 
   const lastNodeCy = nodes.length > 0 ? nodes[nodes.length - 1].cy : topPad;
-  const canvasHeight = Math.max(bgHeight + 56, lastNodeCy + bottomPad);
+  const minCanvasForNodes = lastNodeCy + bottomPad;
+  // On phones, artwork sits lower in the canvas with feathered extension sky above.
+  // On tablets, cover the full canvas seamlessly without creating excessive dead scroll.
+  const canvasHeight = isTablet
+    ? Math.max(minCanvasForNodes, Math.min(naturalBgHeight, minCanvasForNodes + 120))
+    : Math.max(naturalBgHeight + 56, minCanvasForNodes);
+  const bgHeight = isTablet ? Math.min(naturalBgHeight, canvasHeight) : naturalBgHeight;
   const bgTop = Math.max(0, canvasHeight - bgHeight);
 
   const segments: RoadSegment[] = [];

@@ -81,12 +81,15 @@ export function CircuitBoard({
   }, [reducedMotion, flowClock]);
 
   const tileSize = useMemo(() => {
-    const availW = Math.max(220, boardMaxWidth) - TILE_GAP * (board.cols - 1);
+    const availW = Math.max(204, boardMaxWidth - 18) - TILE_GAP * (board.cols - 1);
     const availH =
-      Math.max(240, boardMaxHeight) -
+      Math.max(204, boardMaxHeight - 18) -
       TILE_GAP * (board.rows - 1) -
       TILE_DEPTH * board.rows;
-    return Math.max(54, Math.min(84, Math.floor(Math.min(availW / board.cols, availH / board.rows))));
+    return Math.max(
+      48,
+      Math.min(120, Math.floor(Math.min(availW / board.cols, availH / board.rows)))
+    );
   }, [boardMaxWidth, boardMaxHeight, board.cols, board.rows]);
 
   const boardW = tileSize * board.cols + TILE_GAP * (board.cols - 1);

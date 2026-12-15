@@ -7,10 +7,11 @@ import { AppText, Button, ProgressBar, Surface, Wordmark } from '@/components';
 import { NoodleBadge } from '@/illustrations';
 import { useAuthStore } from '@/store/authStore';
 import { useProgressStore } from '@/store/progressStore';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, radius, spacing, useResponsiveLayout } from '@/theme';
 
 export default function BaselineRevealScreen() {
   const router = useRouter();
+  const { screenPaddingX, formColumnStyle } = useResponsiveLayout();
   const user = useAuthStore((s) => s.user);
   const diagnostic = useProgressStore((s) => s.diagnostic);
 
@@ -27,10 +28,14 @@ export default function BaselineRevealScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView
-        contentContainerStyle={styles.container}
+        contentContainerStyle={[
+          styles.container,
+          { paddingHorizontal: screenPaddingX },
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.header}>
+        <View style={[styles.column, formColumnStyle]}>
+          <View style={styles.header}>
           <Wordmark size="standard" />
         </View>
 
@@ -87,6 +92,7 @@ export default function BaselineRevealScreen() {
             onPress={() => router.replace('/(main)/home')}
           />
         </View>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -99,9 +105,11 @@ const styles = StyleSheet.create({
   },
   container: {
     flexGrow: 1,
-    paddingHorizontal: layout.screenPaddingX,
     paddingTop: spacing.base,
     paddingBottom: spacing['2xl'],
+  },
+  column: {
+    flexGrow: 1,
     justifyContent: 'space-between',
     gap: spacing.xl,
   },

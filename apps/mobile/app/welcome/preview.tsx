@@ -1,6 +1,6 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Dimensions, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { StageNode } from '@/api/client';
@@ -20,7 +20,7 @@ import {
 import { triggerLightHaptic, triggerSelectionHaptic } from '@/lib/haptics';
 import { soundController } from '@/lib/soundController';
 import { useOnboardingStore } from '@/store/onboardingStore';
-import { colors, layout, spacing } from '@/theme';
+import { colors, spacing, useResponsiveLayout } from '@/theme';
 
 const DEV_PREVIEW_SAMPLE: GuestCircuitResult = {
   schemaVersion: 2,
@@ -42,9 +42,9 @@ export default function GuestJourneyPreviewScreen() {
   const { dev_preview } = useLocalSearchParams<{ dev_preview?: string }>();
   const guestResultJson = useOnboardingStore((s) => s.guestResultJson);
 
-  const [containerWidth, setContainerWidth] = useState(
-    Math.min(Dimensions.get('window').width, 480)
-  );
+  const { width: winWidth, screenPaddingX, dashboardColumnStyle } =
+    useResponsiveLayout();
+  const [containerWidth, setContainerWidth] = useState(winWidth);
   const [selectedStage, setSelectedStage] = useState<StageNode | null>(null);
   const [showSavePrompt, setShowSavePrompt] = useState(false);
   const promptShownRef = useRef(false);
@@ -210,9 +210,9 @@ export default function GuestJourneyPreviewScreen() {
             onStagePress={handleStagePress}
           />
 
-          <View style={styles.saveCardWrap}>
+          <View style={[styles.saveCardWrap, { paddingHorizontal: screenPaddingX }]}>
             {stage1Passed ? (
-              <Surface tone="surface" style={styles.saveCard}>
+              <Surface tone="surface" style={[styles.saveCard, dashboardColumnStyle]}>
                 <AppText variant="cardHeading">
                   Save your progress & keep thinking
                 </AppText>
@@ -230,7 +230,7 @@ export default function GuestJourneyPreviewScreen() {
                 </View>
               </Surface>
             ) : stage1Skipped ? (
-              <Surface tone="surface" style={styles.saveCard}>
+              <Surface tone="surface" style={[styles.saveCard, dashboardColumnStyle]}>
                 <AppText variant="cardHeading">
                   Sign up to continue your path
                 </AppText>
@@ -248,7 +248,7 @@ export default function GuestJourneyPreviewScreen() {
                 </View>
               </Surface>
             ) : (
-              <Surface tone="surface" style={styles.saveCard}>
+              <Surface tone="surface" style={[styles.saveCard, dashboardColumnStyle]}>
                 <AppText variant="cardHeading">
                   Complete Stage 1 to unlock the path
                 </AppText>
@@ -305,7 +305,6 @@ const styles = StyleSheet.create({
     paddingBottom: spacing['3xl'],
   },
   saveCardWrap: {
-    paddingHorizontal: layout.screenPaddingX,
     paddingTop: spacing.base,
   },
   saveCard: {

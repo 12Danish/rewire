@@ -14,7 +14,7 @@ import {
   REDUCED_TIMELINE_MS,
   TIMELINE_MS,
 } from '@/features/awakening/constants';
-import { colors, spacing } from '@/theme';
+import { colors, spacing, useResponsiveLayout } from '@/theme';
 
 interface WordmarkSceneProps {
   elapsedMs: SharedValue<number>;
@@ -27,7 +27,8 @@ export function WordmarkScene({
   elapsedMs,
   reducedMotion,
 }: WordmarkSceneProps) {
-  const boxWidth = useSharedValue(260);
+  const { isSmallWidth, isTablet } = useResponsiveLayout();
+  const boxWidth = useSharedValue(isTablet ? 360 : 260);
 
   const containerStyle = useAnimatedStyle(() => {
     if (reducedMotion) {
@@ -84,7 +85,16 @@ export function WordmarkScene({
           if (w > 0) boxWidth.value = w;
         }}
       >
-        <Wordmark size="hero" />
+        <Wordmark
+          size="hero"
+          style={
+            isTablet
+              ? styles.tabletWordmark
+              : isSmallWidth
+                ? styles.compactWordmark
+                : undefined
+          }
+        />
 
         {/* Right-to-left Warm Cream ink wipe with soft feathered leading edge */}
         <Animated.View style={[styles.wipeMask, wipeOverlayStyle]}>
@@ -122,8 +132,18 @@ const styles = StyleSheet.create({
     top: -6,
     bottom: -6,
     left: 0,
-    width: 420,
+    width: 640,
     flexDirection: 'row',
+  },
+  compactWordmark: {
+    fontSize: 62,
+    lineHeight: 64,
+    letterSpacing: -3.0,
+  },
+  tabletWordmark: {
+    fontSize: 92,
+    lineHeight: 96,
+    letterSpacing: -4.4,
   },
   featherBand1: {
     width: 14,

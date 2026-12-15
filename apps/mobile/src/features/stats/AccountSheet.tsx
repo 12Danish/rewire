@@ -13,7 +13,7 @@ import { Crown, LogOut, RotateCcw, X } from 'lucide-react-native';
 
 import { AppText, Button, Input, Surface } from '@/components';
 import { NoodleBadge } from '@/illustrations';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, radius, spacing, useResponsiveLayout } from '@/theme';
 
 interface AccountSheetProps {
   visible: boolean;
@@ -40,6 +40,7 @@ export function AccountSheet({
   onLogout,
   onDevReplayAwakening,
 }: AccountSheetProps) {
+  const { screenPaddingX, sheetContainerStyle } = useResponsiveLayout();
   const [nameInput, setNameInput] = useState(displayName);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
@@ -90,7 +91,13 @@ export function AccountSheet({
       >
         <Pressable style={styles.backdrop} onPress={onClose} />
 
-        <View style={styles.sheet}>
+        <View
+          style={[
+            styles.sheet,
+            sheetContainerStyle,
+            { paddingHorizontal: screenPaddingX },
+          ]}
+        >
           <SafeAreaView edges={['bottom']} style={styles.safeInner}>
             <View style={styles.handle} />
 
@@ -231,7 +238,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    paddingHorizontal: layout.screenPaddingX,
     paddingTop: spacing.sm,
     maxHeight: '88%',
   },

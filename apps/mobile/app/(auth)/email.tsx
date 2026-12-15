@@ -14,7 +14,7 @@ import { AppText, Button, Input, Surface, Wordmark } from '@/components';
 import { NoodleBadge } from '@/illustrations';
 import { useAuthStore } from '@/store/authStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
-import { colors, layout, spacing } from '@/theme';
+import { colors, spacing, useResponsiveLayout } from '@/theme';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -29,6 +29,7 @@ export default function EmailScreen() {
   const guestResultSynced = useOnboardingStore((s) => s.guestResultSynced);
   const hasPendingGuestResult = Boolean(guestResultJson && !guestResultSynced);
 
+  const { screenPaddingX, formColumnStyle } = useResponsiveLayout();
   const [email, setEmail] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -78,11 +79,15 @@ export default function EmailScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
-          contentContainerStyle={styles.container}
+          contentContainerStyle={[
+            styles.container,
+            { paddingHorizontal: screenPaddingX },
+          ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.topBar}>
+          <View style={[styles.column, formColumnStyle]}>
+            <View style={styles.topBar}>
             <Pressable
               onPress={() => router.back()}
               hitSlop={12}
@@ -141,6 +146,7 @@ export default function EmailScreen() {
               disabled={!email.trim()}
             />
           </View>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -157,9 +163,11 @@ const styles = StyleSheet.create({
   },
   container: {
     flexGrow: 1,
-    paddingHorizontal: layout.screenPaddingX,
     paddingTop: spacing.sm,
     paddingBottom: spacing.xl,
+  },
+  column: {
+    flexGrow: 1,
     justifyContent: 'flex-start',
     gap: spacing.lg,
   },

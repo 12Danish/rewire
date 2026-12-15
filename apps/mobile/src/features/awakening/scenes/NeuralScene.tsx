@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   Extrapolation,
@@ -15,7 +15,7 @@ import {
   REDUCED_TIMELINE_MS,
   TIMELINE_MS,
 } from '@/features/awakening/constants';
-import { colors, layout, spacing } from '@/theme';
+import { colors, spacing, useResponsiveLayout } from '@/theme';
 
 interface NeuralSceneProps {
   elapsedMs: SharedValue<number>;
@@ -33,10 +33,14 @@ export function NeuralScene({
   onStartThinking,
 }: NeuralSceneProps) {
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height, isShortHeight, isTablet, screenPaddingX } = useResponsiveLayout();
 
   // Reserve clean editorial room at top (controls) and bottom (frameless CTA)
-  const brainMaxHeight = Math.max(220, height - insets.top - insets.bottom - 265);
+  const reservedVertical = isShortHeight ? 235 : isTablet ? 310 : 265;
+  const brainMaxHeight = Math.max(
+    isShortHeight ? 175 : 220,
+    height - insets.top - insets.bottom - reservedVertical
+  );
 
   const sceneOpacityStyle = useAnimatedStyle(() => {
     if (reducedMotion) {
@@ -91,8 +95,13 @@ export function NeuralScene({
       style={[
         styles.container,
         {
-          paddingTop: Math.max(insets.top, spacing.base) + spacing['2xl'],
-          paddingBottom: Math.max(insets.bottom, spacing.base) + spacing.lg,
+          paddingHorizontal: screenPaddingX,
+          paddingTop:
+            Math.max(insets.top, spacing.base) +
+            (isShortHeight ? spacing.xl : spacing['2xl']),
+          paddingBottom:
+            Math.max(insets.bottom, spacing.base) +
+            (isShortHeight ? spacing.md : spacing.lg),
         },
         sceneOpacityStyle,
       ]}
@@ -110,7 +119,7 @@ export function NeuralScene({
       {/* Frameless Editorial Poster CTA Directly on Warm Cream */}
       <Animated.View
         pointerEvents={ctaVisible ? 'auto' : 'none'}
-        style={[styles.ctaBlock, ctaDockStyle]}
+        style={[styles.ctaBlock, isTablet && styles.ctaBlockTablet, ctaDockStyle]}
       >
         <AppText variant="pageHeading" style={styles.heading}>
           Your mind. Your move.
@@ -136,7 +145,6 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     backgroundColor: colors.background.primary,
-    paddingHorizontal: layout.screenPaddingX,
     justifyContent: 'space-between',
     zIndex: 1,
   },
@@ -146,9 +154,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ctaBlock: {
+    width: '100%',
     gap: spacing.md,
     paddingTop: spacing.base,
     zIndex: 10,
+  },
+  ctaBlockTablet: {
+    maxWidth: 460,
+    alignSelf: 'center',
   },
   heading: {
     textAlign: 'center',

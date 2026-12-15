@@ -22,7 +22,7 @@ import { AppText, Button, Surface, Wordmark } from '@/components';
 import { NoodleBadge } from '@/illustrations';
 import { useAuthStore } from '@/store/authStore';
 import { useProgressStore } from '@/store/progressStore';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, radius, spacing, useResponsiveLayout } from '@/theme';
 
 const BENEFITS = [
   'Unlock Stages 3, 4, and 5 immediately on your journey path',
@@ -39,6 +39,7 @@ export default function PaywallScreen() {
   const timeline = useProgressStore((s) => s.timeline);
   const loadTimeline = useProgressStore((s) => s.loadTimeline);
 
+  const { screenPaddingX, formColumnStyle } = useResponsiveLayout();
   const [pendingSessionId, setPendingSessionId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [verifying, setVerifying] = useState(false);
@@ -127,35 +128,40 @@ export default function PaywallScreen() {
     return (
       <SafeAreaView style={styles.safeArea}>
         <ScrollView
-          contentContainerStyle={styles.container}
+          contentContainerStyle={[
+            styles.container,
+            { paddingHorizontal: screenPaddingX },
+          ]}
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.topRow}>
-            <Wordmark size="standard" />
-            <View style={styles.proPill}>
-              <AppText variant="label" tone="inverse">
-                LIFETIME PRO
+          <View style={[styles.column, formColumnStyle]}>
+            <View style={styles.topRow}>
+              <Wordmark size="standard" />
+              <View style={styles.proPill}>
+                <AppText variant="label" tone="inverse">
+                  LIFETIME PRO
+                </AppText>
+              </View>
+            </View>
+
+            <View style={styles.unlockedBody}>
+              <NoodleBadge size={104} />
+              <AppText variant="label" tone="success">
+                UNLOCKED FOR LIFE
+              </AppText>
+              <AppText variant="heroHeading">Welcome to Lifetime Pro.</AppText>
+              <AppText variant="body" tone="secondary">
+                Stages 3, 4, and 5 plus every future rewire. game are now unlocked
+                on {user.email}.
               </AppText>
             </View>
-          </View>
 
-          <View style={styles.unlockedBody}>
-            <NoodleBadge size={104} />
-            <AppText variant="label" tone="success">
-              UNLOCKED FOR LIFE
-            </AppText>
-            <AppText variant="heroHeading">Welcome to Lifetime Pro.</AppText>
-            <AppText variant="body" tone="secondary">
-              Stages 3, 4, and 5 plus every future rewire. game are now unlocked
-              on {user.email}.
-            </AppText>
-          </View>
-
-          <View style={styles.footer}>
-            <Button
-              label="Continue to my path →"
-              onPress={() => router.replace('/(main)/home')}
-            />
+            <View style={styles.footer}>
+              <Button
+                label="Continue to my path →"
+                onPress={() => router.replace('/(main)/home')}
+              />
+            </View>
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -165,10 +171,14 @@ export default function PaywallScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView
-        contentContainerStyle={styles.container}
+        contentContainerStyle={[
+          styles.container,
+          { paddingHorizontal: screenPaddingX },
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Top Bar */}
+        <View style={[styles.column, formColumnStyle]}>
+          {/* Top Bar */}
         <View style={styles.topRow}>
           <Wordmark size="standard" />
           <Pressable
@@ -301,11 +311,12 @@ export default function PaywallScreen() {
             onPress={handleStartCheckout}
             loading={loading}
           />
-          <View style={styles.trustRow}>
-            <ShieldCheck size={15} color={colors.text.muted} strokeWidth={2} />
-            <AppText variant="caption" tone="muted">
-              Secured by Stripe Checkout (Test Mode) · Instant unlock
-            </AppText>
+            <View style={styles.trustRow}>
+              <ShieldCheck size={15} color={colors.text.muted} strokeWidth={2} />
+              <AppText variant="caption" tone="muted" style={styles.trustText}>
+                Secured by Stripe Checkout (Test Mode) · Instant unlock
+              </AppText>
+            </View>
           </View>
         </View>
       </ScrollView>
@@ -323,9 +334,11 @@ const styles = StyleSheet.create({
   },
   container: {
     flexGrow: 1,
-    paddingHorizontal: layout.screenPaddingX,
     paddingTop: spacing.base,
     paddingBottom: spacing['2xl'],
+  },
+  column: {
+    flexGrow: 1,
     justifyContent: 'space-between',
     gap: spacing.lg,
   },
@@ -424,5 +437,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+  },
+  trustText: {
+    flexShrink: 1,
+    textAlign: 'center',
   },
 });

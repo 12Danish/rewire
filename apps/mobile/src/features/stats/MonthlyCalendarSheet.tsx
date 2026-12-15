@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Flame, Trophy, X } from 'lucide-react-native';
 
 import { AppText, Button } from '@/components';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, radius, spacing, useResponsiveLayout } from '@/theme';
 
 const WEEKDAY_HEADERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -66,6 +66,7 @@ export function MonthlyCalendarSheet({
   longestStreak,
   onClose,
 }: MonthlyCalendarSheetProps) {
+  const { screenPaddingX, sheetContainerStyle } = useResponsiveLayout();
   if (!visible) return null;
 
   const { monthLabel, cells } = buildMonthGrid(checkinDates);
@@ -85,7 +86,13 @@ export function MonthlyCalendarSheet({
           accessibilityLabel="Close calendar"
         />
 
-        <View style={styles.sheet}>
+        <View
+          style={[
+            styles.sheet,
+            sheetContainerStyle,
+            { paddingHorizontal: screenPaddingX },
+          ]}
+        >
           <SafeAreaView edges={['bottom']} style={styles.safeInner}>
             <View style={styles.handle} />
 
@@ -180,7 +187,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    paddingHorizontal: layout.screenPaddingX,
     paddingTop: spacing.sm,
     maxHeight: '85%',
   },

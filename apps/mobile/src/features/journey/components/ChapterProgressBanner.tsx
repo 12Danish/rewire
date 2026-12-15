@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Star } from 'lucide-react-native';
 
 import { AppText, ProgressBar } from '@/components';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, radius, spacing, useResponsiveLayout } from '@/theme';
 
 interface ChapterProgressBannerProps {
   completedCount: number;
@@ -24,12 +24,13 @@ export function ChapterProgressBanner({
   maxStars = 0,
   subCopy,
 }: ChapterProgressBannerProps) {
+  const { screenPaddingX, dashboardColumnStyle } = useResponsiveLayout();
   const safeTotal = Math.max(1, totalCount);
   const progress = completedCount / safeTotal;
 
   return (
-    <View style={styles.outer}>
-      <View style={styles.card}>
+    <View style={[styles.outer, { paddingHorizontal: screenPaddingX }]}>
+      <View style={[styles.card, dashboardColumnStyle]}>
         <View style={styles.topRow}>
           <View style={styles.chapterPill}>
             <AppText variant="label" tone="cobalt" style={styles.chapterPillText}>
@@ -78,7 +79,6 @@ export function ChapterProgressBanner({
 
 const styles = StyleSheet.create({
   outer: {
-    paddingHorizontal: layout.screenPaddingX,
     paddingTop: spacing.sm,
     paddingBottom: spacing.xs,
   },

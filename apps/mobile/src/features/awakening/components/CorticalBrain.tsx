@@ -258,11 +258,13 @@ export function CorticalBrain({
     };
   }, [active, reducedMotion, idleClock]);
 
-  // Occupy ~82% of screen width while respecting vertical room above CTA
+  // Scale organically from compact phones (~210px) up to commanding iPad hero (~520px)
   const aspect = BRAIN_VIEWBOX.height / BRAIN_VIEWBOX.width;
   const availableH = maxHeight ?? height * 0.56;
-  const targetWidth = Math.min(width * 0.83, 340, availableH / aspect);
-  const svgWidth = Math.max(210, Math.round(targetWidth));
+  const isTablet = width >= 600;
+  const widthCap = isTablet ? Math.min(width * 0.62, 520) : Math.min(width * 0.83, 360);
+  const targetWidth = Math.min(widthCap, availableH / aspect);
+  const svgWidth = Math.max(170, Math.round(targetWidth));
   const svgHeight = Math.round(svgWidth * aspect);
 
   // Central seed spark (~8.3s equivalent -> NEURAL_IGNITE_START + 220ms)

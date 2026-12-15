@@ -18,7 +18,7 @@ import { Sparkles, X } from 'lucide-react-native';
 
 import { AppText, Button } from '@/components';
 import { AnimatedNoodle } from '@/features/awakening/components/AnimatedNoodle';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, radius, spacing, useResponsiveLayout } from '@/theme';
 import { formatStarLabel, getStars } from '../stageMeta';
 import { StageStars } from './StageStars';
 
@@ -40,6 +40,7 @@ export function GuestSaveSheet({
   onDismiss,
 }: GuestSaveSheetProps) {
   const reducedMotion = Boolean(useReducedMotion());
+  const { screenPaddingX, sheetContainerStyle } = useResponsiveLayout();
   const backdropOpacity = useSharedValue(0);
   const sheetTranslateY = useSharedValue(340);
   const dragOffsetY = useSharedValue(0);
@@ -117,7 +118,12 @@ export function GuestSaveSheet({
         </Animated.View>
 
         <Animated.View
-          style={[styles.sheetWrap, sheetStyle]}
+          style={[
+            styles.sheetWrap,
+            sheetContainerStyle,
+            { paddingHorizontal: screenPaddingX },
+            sheetStyle,
+          ]}
           {...panResponder.panHandlers}
         >
           <SafeAreaView edges={['bottom']} style={styles.sheetSafe}>
@@ -230,7 +236,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     borderTopWidth: 1,
     borderColor: colors.map.headerBorder,
-    paddingHorizontal: layout.screenPaddingX,
     paddingTop: spacing.sm,
   },
   sheetSafe: {

@@ -1,10 +1,15 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BarChart3, Compass } from 'lucide-react-native';
 
-import { colors, fontFamilies } from '@/theme';
+import { colors, fontFamilies, useResponsiveLayout } from '@/theme';
 
 export default function MainTabsLayout() {
+  const insets = useSafeAreaInsets();
+  const { isTablet } = useResponsiveLayout();
+  const bottomInset = Math.max(insets.bottom, 8);
+
   return (
     <Tabs
       screenOptions={{
@@ -15,13 +20,14 @@ export default function MainTabsLayout() {
           backgroundColor: colors.background.surface,
           borderTopColor: colors.border.default,
           borderTopWidth: 1,
-          height: 64,
+          height: (isTablet ? 62 : 56) + bottomInset,
           paddingTop: 6,
-          paddingBottom: 8,
+          paddingBottom: bottomInset,
+          paddingHorizontal: isTablet ? 80 : 0,
         },
         tabBarLabelStyle: {
           fontFamily: fontFamilies.semiBold,
-          fontSize: 12,
+          fontSize: isTablet ? 13 : 12,
         },
       }}
     >
