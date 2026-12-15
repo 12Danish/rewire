@@ -1,13 +1,13 @@
 {
   "expo": {
-    "name": "rewire.",
+    "name": "rewire",
     "slug": "rewire",
     "version": "0.1.0",
     "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
     "scheme": "rewire",
     "userInterfaceStyle": "light",
     "backgroundColor": "#F5F0E6",
-    "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
       "requireFullScreen": true,
@@ -24,6 +24,7 @@
     "android": {
       "package": "com.rewire.app",
       "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#F5F0E6"
       },
       "versionCode": 1,
