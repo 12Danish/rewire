@@ -65,30 +65,30 @@ STAGE_CATALOG = [
     {
         "stage_number": 3,
         "exercise_id": "first_principles_001",
-        "title": "First-Principles Reframe",
-        "subtitle": "Weigh real-world trade-offs and synthesize an original decision.",
+        "title": "impulse.",
+        "subtitle": "Interpret the rule and resist autopilot. Coming in Lifetime Pro.",
         "pillar": "synthesis",
-        "duration_label": "4 min",
+        "duration_label": "",
         "xp_reward": 250,
-        "requires_pro": False,
+        "requires_pro": True,
     },
     {
         "stage_number": 4,
         "exercise_id": "steelman_001",
-        "title": "Adversarial Steelmanning",
+        "title": "Steelman.",
         "subtitle": "Stress-test your own strongest belief from an opposing perspective.",
         "pillar": "focus",
-        "duration_label": "4 min",
+        "duration_label": "",
         "xp_reward": 300,
         "requires_pro": True,
     },
     {
         "stage_number": 5,
         "exercise_id": "consequences_001",
-        "title": "Second-Order Consequence Map",
+        "title": "Consequences.",
         "subtitle": "Trace ripple effects two moves ahead before committing.",
         "pillar": "logic",
-        "duration_label": "5 min",
+        "duration_label": "",
         "xp_reward": 350,
         "requires_pro": True,
     },
@@ -566,7 +566,7 @@ async def record_stage_completion(
                 clarity_score=min(99, 42 + gain_pct),
                 mental_power_gain_pct=gain_pct,
                 should_show_paywall=(
-                    not user.is_lifetime_pro and {1, 2, 3}.issubset(completed_nums)
+                    not user.is_lifetime_pro and {1, 2}.issubset(completed_nums)
                 ),
                 already_processed=True,
             )
@@ -597,7 +597,7 @@ async def record_stage_completion(
             clarity_score=min(99, 42 + gain_pct),
             mental_power_gain_pct=gain_pct,
             should_show_paywall=(
-                not user.is_lifetime_pro and {1, 2, 3}.issubset(completed_nums)
+                not user.is_lifetime_pro and {1, 2}.issubset(completed_nums)
             ),
         )
 
@@ -788,7 +788,7 @@ async def record_stage_completion(
         clarity_score=min(99, 42 + gain_pct),
         mental_power_gain_pct=gain_pct,
         should_show_paywall=(
-            not user.is_lifetime_pro and {1, 2, 3}.issubset(completed_nums)
+            not user.is_lifetime_pro and {1, 2}.issubset(completed_nums)
         ),
     )
 
@@ -874,7 +874,7 @@ async def record_stage_skip(
         clarity_score=min(99, 42 + gain_pct),
         mental_power_gain_pct=gain_pct,
         should_show_paywall=(
-            not user.is_lifetime_pro and {1, 2, 3}.issubset(completed_nums)
+            not user.is_lifetime_pro and {1, 2}.issubset(completed_nums)
         ),
     )
 

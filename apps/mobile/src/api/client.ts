@@ -90,7 +90,7 @@ export interface DiagnosticProfileResponse {
   answers: Record<string, string>;
 }
 
-export type StageStatus = 'completed' | 'current' | 'locked' | 'pro_locked';
+export type StageStatus = 'completed' | 'skipped' | 'current' | 'locked' | 'pro_locked';
 
 export interface StageNode {
   stage_number: number;

@@ -36,6 +36,7 @@ interface JourneyCanvasProps {
   onCelebrationComplete?: () => void;
   onLayoutComputed?: (layout: JourneyLayout) => void;
   noodleCaption?: string;
+  isProUser?: boolean;
 }
 
 function FloatingXpBurst({
@@ -92,6 +93,7 @@ export function JourneyCanvas({
   onCelebrationComplete,
   onLayoutComputed,
   noodleCaption,
+  isProUser = false,
 }: JourneyCanvasProps) {
   const layout = useMemo(
     () => computeJourneyLayout(stages, availableWidth),
@@ -198,6 +200,7 @@ export function JourneyCanvas({
                 onPress={onStagePress}
                 animateStars={isJustCompleted}
                 animateUnlock={isJustUnlocked}
+                isProUser={isProUser}
               />
             );
           }
@@ -212,6 +215,7 @@ export function JourneyCanvas({
               onPress={onStagePress}
               animateStars={isJustCompleted}
               animateUnlock={isJustUnlocked}
+              isProUser={isProUser}
             />
           );
         })}

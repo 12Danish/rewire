@@ -273,12 +273,12 @@ class CircuitApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(tl1["completed_stages_count"], 0)
             self.assertEqual(tl1["total_stars"], 0)
             stages1 = {s["stage_number"]: s for s in tl1["stages"]}
-            self.assertEqual(stages1[1]["status"], "completed")
+            self.assertEqual(stages1[1]["status"], "skipped")
             self.assertEqual(stages1[1]["best_stars"], 0)
             self.assertEqual(stages1[2]["status"], "current")
-            self.assertEqual(stages1[3]["status"], "locked")
+            self.assertEqual(stages1[3]["status"], "pro_locked")
 
-            # 2. Authenticated user skips Stage 2 -> unlocks Stage 3 with 0 XP / 0 stars
+            # 2. Authenticated free user skips Stage 2 -> marks Stage 2 skipped & shows paywall for Stages 3+
             r_skip2 = await client.post(
                 "/progress/stages/2/complete",
                 headers=headers,
@@ -296,9 +296,11 @@ class CircuitApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
 
             r_tl2 = await client.get("/progress/timeline?tz=UTC", headers=headers)
             self.assertEqual(r_tl2.status_code, 200)
-            stages2 = {s["stage_number"]: s for s in r_tl2.json()["stages"]}
-            self.assertEqual(stages2[2]["status"], "completed")
-            self.assertEqual(stages2[3]["status"], "current")
+            tl2 = r_tl2.json()
+            stages2 = {s["stage_number"]: s for s in tl2["stages"]}
+            self.assertEqual(stages2[2]["status"], "skipped")
+            self.assertEqual(stages2[3]["status"], "pro_locked")
+            self.assertTrue(tl2["should_show_paywall"])
 
 
 if __name__ == "__main__":

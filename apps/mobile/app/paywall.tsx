@@ -25,9 +25,9 @@ import { useProgressStore } from '@/store/progressStore';
 import { colors, layout, radius, spacing } from '@/theme';
 
 const BENEFITS = [
-  'Unlock Stages 4+ and unlimited daily workouts right now',
-  'Every new reasoning exercise & AI-era challenge we ever ship',
-  'One-time payment, zero subscriptions or surprise renewals',
+  'Unlock Stages 3, 4, and 5 immediately on your journey path',
+  'Every new cognitive game and challenge we ship in the future',
+  'One-time payment, zero subscriptions or recurring charges',
 ];
 
 export default function PaywallScreen() {
@@ -146,8 +146,8 @@ export default function PaywallScreen() {
             </AppText>
             <AppText variant="heroHeading">Welcome to Lifetime Pro.</AppText>
             <AppText variant="body" tone="secondary">
-              Stages 4+ and every future rewire. workout are now unlocked on{' '}
-              {user.email}. Keep your daily streak alive.
+              Stages 3, 4, and 5 plus every future rewire. game are now unlocked
+              on {user.email}.
             </AppText>
           </View>
 
@@ -188,8 +188,8 @@ export default function PaywallScreen() {
             <NoodleBadge size={76} />
             <View style={styles.flex}>
               <AppText variant="label" tone="cobalt">
-                {completedCount >= 3
-                  ? `YOU’RE ALREADY +${gainPct}% SHARPER`
+                {completedCount >= 2
+                  ? `YOU'RE ALREADY +${gainPct}% SHARPER`
                   : 'LIFETIME UNLOCK'}
               </AppText>
               <AppText variant="pageHeading">
@@ -198,25 +198,25 @@ export default function PaywallScreen() {
             </View>
           </View>
           <AppText variant="body" tone="secondary">
-            {completedCount >= 3
-              ? 'You proved you can think independently across 3 stages. Don’t let that momentum fade back into AI autopilot.'
-              : 'Break AI autopilot permanently with calm, escalating daily reasoning workouts.'}
+            {completedCount >= 2
+              ? 'You finished the first two stages. Unlock the rest of your path and keep every future game for life.'
+              : 'Unlock all stages beyond Stage 2 and keep every future rewire. game forever with a single payment.'}
           </AppText>
         </View>
 
-        {/* Habit-Frequency Contrast Card */}
+        {/* Plan Comparison Card */}
         <Surface tone="stone" style={styles.contrastCard}>
           <AppText variant="label" tone="secondary">
-            WHY DAILY PRACTICE MATTERS
+            WHAT YOU UNLOCK
           </AppText>
           <View style={styles.contrastGrid}>
             <View style={styles.contrastCol}>
               <AppText variant="caption" tone="muted">
-                FREE PLAN
+                FREE
               </AppText>
-              <AppText variant="cardHeading">2 / week</AppText>
+              <AppText variant="cardHeading">Stages 1 & 2</AppText>
               <AppText variant="supporting" tone="secondary">
-                Only maintains
+                circuit. & echo.
               </AppText>
             </View>
             <View style={styles.contrastDivider} />
@@ -225,10 +225,10 @@ export default function PaywallScreen() {
                 LIFETIME PRO
               </AppText>
               <AppText variant="cardHeading" tone="cobalt">
-                1 / day
+                All Stages
               </AppText>
               <AppText variant="supporting" tone="primary">
-                Rewires your mind
+                Stages 3+ forever
               </AppText>
             </View>
           </View>
@@ -273,7 +273,7 @@ export default function PaywallScreen() {
             </AppText>
             <AppText variant="supporting" tone="secondary">
               Use test card 4242 4242 4242 4242 (any future expiry & CVC). Once
-              paid, tap below to unlock Stages 4+ immediately.
+              paid, tap below to unlock Stages 3+ immediately.
             </AppText>
             <Button
               label="I’ve completed payment, unlock now"

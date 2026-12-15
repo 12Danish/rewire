@@ -18,9 +18,9 @@ const STAGE_META_MAP: Record<number, StageDisplayMeta> = {
     noodleLine: 'Remember the path!',
   },
   3: {
-    shortTitle: 'First Principles.',
-    pillarLabel: 'Creative Synthesis',
-    noodleLine: "Let's make some connections.",
+    shortTitle: 'impulse.',
+    pillarLabel: 'Focus & Control',
+    noodleLine: 'Unlock Lifetime Pro to continue!',
   },
   4: {
     shortTitle: 'Steelman.',

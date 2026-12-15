@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Redirect, useRouter } from 'expo-router';
 import {
   KeyboardAvoidingView,
@@ -6,15 +6,17 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppText, Button, Input, Wordmark } from '@/components';
+import { AppText, Button, Wordmark } from '@/components';
 import { useAuthStore } from '@/store/authStore';
-import { colors, layout, spacing } from '@/theme';
+import { colors, layout, radius, spacing } from '@/theme';
 
 const RESEND_COOLDOWN_SECONDS = 30;
+const OTP_SLOTS = [0, 1, 2, 3, 4, 5] as const;
 
 export default function VerifyCodeScreen() {
   const router = useRouter();
@@ -26,7 +28,9 @@ export default function VerifyCodeScreen() {
   const resendCode = useAuthStore((s) => s.resendCode);
   const clearError = useAuthStore((s) => s.clearError);
 
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [code, setCode] = useState('');
+  const [focused, setFocused] = useState(true);
   const [localError, setLocalError] = useState<string | null>(null);
   const [resentNote, setResentNote] = useState(false);
   const [cooldownSeconds, setCooldownSeconds] = useState(RESEND_COOLDOWN_SECONDS);
@@ -91,6 +95,9 @@ export default function VerifyCodeScreen() {
     }
   };
 
+  const errorText = localError ?? storeError ?? undefined;
+  const activeSlotIndex = Math.min(code.length, 5);
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView
@@ -127,23 +134,71 @@ export default function VerifyCodeScreen() {
             </AppText>
 
             <View style={styles.form}>
-              <Input
-                label="6-digit magic code"
-                placeholder="123456"
-                keyboardType="number-pad"
-                maxLength={6}
-                autoFocus
-                value={code}
-                onChangeText={(text) => {
-                  const digitsOnly = text.replace(/\D/g, '').slice(0, 6);
-                  setCode(digitsOnly);
-                  if (localError) setLocalError(null);
-                  if (storeError) clearError();
-                }}
-                onSubmitEditing={handleVerify}
-                style={styles.codeInput}
-                error={localError ?? storeError ?? undefined}
-              />
+              <AppText variant="caption" tone="secondary" style={styles.fieldLabel}>
+                6-digit verification code
+              </AppText>
+
+              {/* Crisp 6-box non-scrolling OTP field */}
+              <Pressable
+                onPress={() => inputRef.current?.focus()}
+                accessibilityRole="button"
+                accessibilityLabel="Enter 6-digit verification code"
+                style={styles.otpWrapper}
+              >
+                <View pointerEvents="none" style={styles.otpRow}>
+                  {OTP_SLOTS.map((idx) => {
+                    const digit = code[idx] ?? '';
+                    const isActive = focused && idx === activeSlotIndex;
+                    return (
+                      <View
+                        key={idx}
+                        style={[
+                          styles.otpBox,
+                          isActive && styles.otpBoxActive,
+                          Boolean(errorText) && styles.otpBoxError,
+                        ]}
+                      >
+                        <AppText
+                          variant="sectionHeading"
+                          tone={digit ? 'primary' : 'muted'}
+                          style={styles.otpDigit}
+                        >
+                          {digit || '·'}
+                        </AppText>
+                      </View>
+                    );
+                  })}
+                </View>
+
+                <TextInput
+                  ref={inputRef}
+                  value={code}
+                  onChangeText={(text) => {
+                    const digitsOnly = text.replace(/\D/g, '').slice(0, 6);
+                    setCode(digitsOnly);
+                    if (localError) setLocalError(null);
+                    if (storeError) clearError();
+                  }}
+                  onFocus={() => setFocused(true)}
+                  onBlur={() => setFocused(false)}
+                  onSubmitEditing={handleVerify}
+                  keyboardType="number-pad"
+                  textContentType="oneTimeCode"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  autoFocus
+                  caretHidden
+                  scrollEnabled={false}
+                  multiline={false}
+                  style={styles.hiddenInput}
+                />
+              </Pressable>
+
+              {errorText ? (
+                <AppText variant="caption" tone="error" style={styles.errorText}>
+                  {errorText}
+                </AppText>
+              ) : null}
             </View>
 
             {resentNote ? (
@@ -218,13 +273,55 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   form: {
-    marginTop: spacing.xs,
+    marginTop: spacing.sm,
+    gap: spacing.xs,
   },
-  codeInput: {
-    fontSize: 26,
-    letterSpacing: 8,
-    textAlign: 'center',
+  fieldLabel: {
+    fontWeight: '600',
+  },
+  otpWrapper: {
+    position: 'relative',
+    width: '100%',
+  },
+  otpRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  otpBox: {
+    flex: 1,
+    height: 58,
+    borderRadius: radius.md,
+    backgroundColor: colors.background.surface,
+    borderWidth: 1.5,
+    borderColor: colors.border.default,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  otpBoxActive: {
+    borderColor: colors.brand.cobalt,
+    borderWidth: 2,
+    backgroundColor: colors.interactive.primarySubtle,
+  },
+  otpBoxError: {
+    borderColor: colors.feedback.error,
+  },
+  otpDigit: {
     fontVariant: ['tabular-nums'],
+    textAlign: 'center',
+  },
+  hiddenInput: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    opacity: 0.01,
+    color: 'transparent',
+  },
+  errorText: {
+    marginTop: 2,
   },
   footer: {
     gap: spacing.md,

@@ -199,7 +199,7 @@ class EchoApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(stages0[2]["title"], "echo.")
             self.assertEqual(stages0[2]["exercise_id"], "echo_001")
             self.assertEqual(stages0[2]["status"], "current")
-            self.assertEqual(stages0[3]["status"], "locked")
+            self.assertEqual(stages0[3]["status"], "pro_locked")
 
             # 2. Spoofed score=100 on a 2/3 Echo run is overridden authoritatively to 67 (2 stars) & unlocks Stage 3
             idem_2star = f"echo-2star-{uuid.uuid4()}"
@@ -230,12 +230,14 @@ class EchoApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
             self.assertGreater(d2["points_earned"], 0)
             xp_after_2star = d2["total_clarity_points"]
 
-            # Stage 3 is now unlocked ("current")
+            # Free user finishes Stage 2 -> Stage 3 remains pro_locked and should_show_paywall turns True
             r_tl1 = await client.get("/progress/timeline?tz=UTC", headers=headers)
-            stages1 = {s["stage_number"]: s for s in r_tl1.json()["stages"]}
+            tl1 = r_tl1.json()
+            stages1 = {s["stage_number"]: s for s in tl1["stages"]}
             self.assertEqual(stages1[2]["status"], "completed")
             self.assertEqual(stages1[2]["best_stars"], 2)
-            self.assertEqual(stages1[3]["status"], "current")
+            self.assertEqual(stages1[3]["status"], "pro_locked")
+            self.assertTrue(tl1["should_show_paywall"])
 
             # 3. Duplicate submission with same idempotency_key does not award extra XP
             r_dup = await client.post(
@@ -292,7 +294,7 @@ class EchoApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
             r_tl_after = await client.get("/progress/timeline?tz=UTC", headers=headers)
             stages_after = {s["stage_number"]: s for s in r_tl_after.json()["stages"]}
             self.assertEqual(stages_after[2]["best_stars"], 2)
-            self.assertEqual(stages_after[3]["status"], "current")
+            self.assertEqual(stages_after[3]["status"], "pro_locked")
 
             # 6. Echo payload sent to wrong stage (Stage 1) -> 422
             r_wrong_stage = await client.post(

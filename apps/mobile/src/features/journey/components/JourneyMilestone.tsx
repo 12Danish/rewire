@@ -30,6 +30,7 @@ interface JourneyMilestoneProps {
   onPress: (stage: StageNode) => void;
   animateStars?: boolean;
   animateUnlock?: boolean;
+  isProUser?: boolean;
 }
 
 /**
@@ -44,6 +45,7 @@ export function JourneyMilestone({
   onPress,
   animateStars = false,
   animateUnlock = false,
+  isProUser = false,
 }: JourneyMilestoneProps) {
   const reducedMotion = Boolean(useReducedMotion());
   const diameter = nodeRadius * 2;
@@ -51,7 +53,9 @@ export function JourneyMilestone({
   const isCompleted = stage.status === 'completed';
   const isCurrent = stage.status === 'current';
   const isProLocked = stage.status === 'pro_locked';
-  const isLocked = stage.status === 'locked' || isProLocked;
+  const isProUnlockedPreview = isProUser && !isCompleted && !isCurrent;
+  const isLocked =
+    (stage.status === 'locked' && !isProUnlockedPreview) || isProLocked;
 
   const meta = getStageMeta(stage.stage_number, stage.pillar, stage.title);
   const stars = isCompleted ? getStars(stage.best_score) : 0;
@@ -105,6 +109,11 @@ export function JourneyMilestone({
     lipBg = colors.map.currentLip;
     ringBorder = colors.brand.cobalt;
     iconColor = colors.brand.ink;
+  } else if (isProUnlockedPreview) {
+    faceBg = '#EDF0FB';
+    lipBg = '#C2CBF0';
+    ringBorder = colors.brand.cobalt;
+    iconColor = colors.brand.cobalt;
   } else if (isProLocked) {
     faceBg = '#E8E1D3';
     lipBg = '#BEB6A6';
@@ -229,7 +238,7 @@ export function JourneyMilestone({
                 <Crown size={24} color={colors.brand.mustard} strokeWidth={2.5} />
                 <Check size={14} color={colors.text.inverse} strokeWidth={3.2} />
               </View>
-            ) : isCurrent ? (
+            ) : isCurrent || isProUnlockedPreview ? (
               <Crown size={32} color={iconColor} strokeWidth={2.5} />
             ) : (
               <View style={styles.lockedStack}>

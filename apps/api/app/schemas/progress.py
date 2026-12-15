@@ -13,7 +13,7 @@ class StageNode(BaseModel):
     duration_label: str
     xp_reward: int
     requires_pro: bool
-    status: str  # "completed" | "current" | "locked" | "pro_locked"
+    status: str  # "completed" | "skipped" | "current" | "locked" | "pro_locked"
     best_score: int | None = None
     best_stars: int = 0
     max_stars: int = 3

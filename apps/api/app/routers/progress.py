@@ -171,7 +171,7 @@ async def get_timeline(
             stars = score_to_stars(best_sc or 0, stage_max_stars)
             total_stars += stars
         elif num in skipped_stages:
-            node_status = "completed"
+            node_status = "skipped"
             best_sc = 0
             stars = 0
         elif requires_pro and not current_user.is_lifetime_pro:
@@ -209,7 +209,7 @@ async def get_timeline(
     gain_pct = completed_count * GAIN_PER_STAGE_PCT
     clarity_score = min(99, baseline + gain_pct)
     should_show_paywall = (
-        not current_user.is_lifetime_pro and {1, 2, 3}.issubset(completed_numbers)
+        not current_user.is_lifetime_pro and {1, 2}.issubset(progressed_numbers)
     )
 
     return TimelineResponse(
@@ -249,7 +249,7 @@ async def complete_stage(
     if stage_meta["requires_pro"] and not current_user.is_lifetime_pro:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Unlock Lifetime Pro to access Stages 4 and beyond.",
+            detail="Unlock Lifetime Pro to access Stages 3 and beyond.",
         )
 
     if payload.skipped:

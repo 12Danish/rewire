@@ -155,10 +155,19 @@ export function StageCompletionCelebration({
                   <React.Fragment key={metric.label}>
                     {idx > 0 ? <View style={styles.metricDivider} /> : null}
                     <View style={styles.metricCell}>
-                      <AppText variant="cardHeading" style={styles.metricValue}>
+                      <AppText
+                        variant="cardHeading"
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        style={styles.metricValue}
+                      >
                         {metric.value}
                       </AppText>
-                      <AppText variant="caption" tone="muted">
+                      <AppText
+                        variant="caption"
+                        tone="muted"
+                        style={styles.metricLabel}
+                      >
                         {metric.label}
                       </AppText>
                     </View>
@@ -247,17 +256,17 @@ export function StageCompletionCelebration({
             </Surface>
           ) : null}
 
-          {/* Post-Stage-3 paywall teaser */}
+          {/* Post-Stage-2 paywall teaser */}
           {passed && contract.shouldShowPaywall ? (
             <Surface tone="stone" style={styles.paywallTeaser}>
               <AppText variant="label" tone="cobalt">
-                3 STAGES COMPLETED
+                FREE STAGES COMPLETED
               </AppText>
               <AppText variant="cardHeading">
-                You are already +{contract.mentalPowerGainPct ?? 24}% sharper. Keep going.
+                Ready for the rest of your path?
               </AppText>
               <AppText variant="supporting" tone="secondary">
-                Unlock daily rewiring and Stages 4 and beyond forever for a one-time $29.
+                Unlock Stages 3 and beyond forever for a one-time $29.
               </AppText>
             </Surface>
           ) : null}
@@ -401,8 +410,8 @@ const styles = StyleSheet.create({
   },
   metricsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
     paddingTop: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.border.default,
@@ -410,14 +419,20 @@ const styles = StyleSheet.create({
   metricCell: {
     flex: 1,
     alignItems: 'center',
-    gap: 2,
+    paddingHorizontal: 6,
+    gap: 4,
   },
   metricValue: {
     fontVariant: ['tabular-nums'],
+    textAlign: 'center',
+  },
+  metricLabel: {
+    textAlign: 'center',
   },
   metricDivider: {
     width: 1,
-    height: 34,
+    alignSelf: 'stretch',
+    marginVertical: 4,
     backgroundColor: colors.border.default,
   },
   provisionalNote: {

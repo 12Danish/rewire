@@ -131,10 +131,11 @@ export function JourneyPath({ layout, celebratingSegmentIndex }: JourneyPathProp
     return null;
   }
 
-  // Last completed segment leading directly into the current playable stage
+  // Last completed or skipped segment leading directly into the current playable stage
   const frontierIndex = segments.findIndex(
     (seg, i) =>
-      nodes[i]?.stage.status === 'completed' &&
+      (nodes[i]?.stage.status === 'completed' ||
+        nodes[i]?.stage.status === 'skipped') &&
       nodes[i + 1]?.stage.status === 'current'
   );
 
@@ -170,10 +171,23 @@ export function JourneyPath({ layout, celebratingSegmentIndex }: JourneyPathProp
           fill="none"
         />
 
-        {/* Layer 5: Completed road overlay in Noodle Pink */}
+        {/* Layer 5: Completed road overlay in Noodle Pink (dashed muted line if skipped) */}
         {segments.map((segment, i) => {
-          const isSegmentCompleted = nodes[i]?.stage.status === 'completed';
-          if (!isSegmentCompleted) return null;
+          const st = nodes[i]?.stage.status;
+          if (st === 'skipped') {
+            return (
+              <Path
+                key={`skip-${segment.fromStageNumber}-${segment.toStageNumber}`}
+                d={segment.d}
+                stroke="#B8B0A2"
+                strokeWidth={8}
+                strokeDasharray="8 10"
+                strokeLinecap="round"
+                fill="none"
+              />
+            );
+          }
+          if (st !== 'completed') return null;
 
           return (
             <AnimatedCompletedSegment

@@ -10,7 +10,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { Check, Crown, Lock } from 'lucide-react-native';
+import { Check, Crown, Lock, SkipForward } from 'lucide-react-native';
 
 import { StageNode } from '@/api/client';
 import { AppText } from '@/components';
@@ -31,6 +31,7 @@ interface StageNodeButtonProps {
   onPress: (stage: StageNode) => void;
   animateStars?: boolean;
   animateUnlock?: boolean;
+  isProUser?: boolean;
 }
 
 export function StageNodeButton({
@@ -41,14 +42,19 @@ export function StageNodeButton({
   onPress,
   animateStars = false,
   animateUnlock = false,
+  isProUser = false,
 }: StageNodeButtonProps) {
   const reducedMotion = Boolean(useReducedMotion());
   const diameter = nodeRadius * 2;
 
   const isCompleted = stage.status === 'completed';
+  const isSkipped = stage.status === 'skipped';
   const isCurrent = stage.status === 'current';
   const isProLocked = stage.status === 'pro_locked';
-  const isLocked = stage.status === 'locked' || isProLocked;
+  const isProUnlockedPreview =
+    isProUser && stage.stage_number >= 3 && !isCompleted && !isCurrent;
+  const isLocked =
+    (stage.status === 'locked' && !isProUnlockedPreview) || isProLocked;
 
   const meta = getStageMeta(stage.stage_number, stage.pillar, stage.title);
   const stars = isCompleted ? getStars(stage.best_score) : 0;
@@ -127,11 +133,21 @@ export function StageNodeButton({
     lipBg = colors.map.completedLip;
     faceBorder = '#3650DF';
     iconColor = colors.text.inverse;
+  } else if (isSkipped) {
+    faceBg = colors.background.surface;
+    lipBg = 'transparent';
+    faceBorder = '#9A9284';
+    iconColor = colors.text.secondary;
   } else if (isCurrent) {
     faceBg = colors.map.currentFace;
     lipBg = colors.map.currentLip;
     faceBorder = '#F2CF70';
     iconColor = colors.brand.ink;
+  } else if (isProUnlockedPreview) {
+    faceBg = '#EDF0FB';
+    lipBg = '#C2CBF0';
+    faceBorder = colors.brand.cobalt;
+    iconColor = colors.brand.cobalt;
   } else if (isProLocked) {
     faceBg = '#E8E1D3';
     lipBg = '#BEB6A6';
@@ -183,6 +199,12 @@ export function StageNodeButton({
       <View style={styles.topBadgeSlot}>
         {isCompleted ? (
           <StageStars stars={stars} animateReveal={animateStars} />
+        ) : isSkipped ? (
+          <View style={styles.skippedBadge}>
+            <AppText variant="label" tone="secondary" style={styles.skippedBadgeText}>
+              SKIPPED
+            </AppText>
+          </View>
         ) : isCurrent ? (
           <View style={styles.startBadge}>
             <AppText variant="label" tone="inverse" style={styles.startBadgeText}>
@@ -214,20 +236,22 @@ export function StageNodeButton({
           />
         ) : null}
 
-        {/* Solid Bottom Lip Layer */}
-        <View
-          pointerEvents="none"
-          style={[
-            styles.lipLayer,
-            {
-              top: LIP_DEPTH,
-              width: diameter,
-              height: diameter,
-              borderRadius: nodeRadius,
-              backgroundColor: lipBg,
-            },
-          ]}
-        />
+        {/* Solid Bottom Lip Layer (omitted on dashed skipped nodes) */}
+        {!isSkipped ? (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.lipLayer,
+              {
+                top: LIP_DEPTH,
+                width: diameter,
+                height: diameter,
+                borderRadius: nodeRadius,
+                backgroundColor: lipBg,
+              },
+            ]}
+          />
+        ) : null}
 
         {/* Pressable Interactive Top Face */}
         <Pressable
@@ -248,13 +272,17 @@ export function StageNodeButton({
                 borderRadius: nodeRadius,
                 backgroundColor: faceBg,
                 borderColor: faceBorder,
+                borderStyle: isSkipped ? 'dashed' : 'solid',
+                borderWidth: isSkipped ? 2.5 : 2,
               },
               faceAnimatedStyle,
             ]}
           >
             {isCompleted ? (
               <Check size={28} color={iconColor} strokeWidth={3} />
-            ) : isCurrent ? (
+            ) : isSkipped ? (
+              <SkipForward size={24} color={iconColor} strokeWidth={2.3} />
+            ) : isCurrent || isProUnlockedPreview ? (
               <StageIcon
                 stageNumber={stage.stage_number}
                 color={iconColor}
@@ -302,6 +330,20 @@ const styles = StyleSheet.create({
     fontSize: 10,
     lineHeight: 14,
     letterSpacing: 0.9,
+  },
+  skippedBadge: {
+    backgroundColor: 'rgba(250, 247, 239, 0.95)',
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: '#9A9284',
+    paddingHorizontal: 9,
+    paddingVertical: 2,
+    borderRadius: radius.full,
+  },
+  skippedBadgeText: {
+    fontSize: 9,
+    lineHeight: 13,
+    letterSpacing: 0.8,
   },
   buttonContainer: {
     position: 'relative',

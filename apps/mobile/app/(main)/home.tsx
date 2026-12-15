@@ -160,6 +160,11 @@ export default function JourneyMapScreen() {
 
   const handleStagePress = (stage: StageNode) => {
     soundController.play('button_tap');
+    if (isPro && stage.stage_number >= 3) {
+      void triggerSelectionHaptic();
+      router.push(`/exercise/${stage.stage_number}`);
+      return;
+    }
     if (stage.status === 'locked' || stage.status === 'pro_locked') {
       void triggerLightHaptic();
     } else {
@@ -223,7 +228,7 @@ export default function JourneyMapScreen() {
             maxStars={maxStarsTotal}
           />
 
-          {/* Compact Post-Stage-3 Lifetime Pro Nudge */}
+          {/* Compact Post-Stage-2 Lifetime Pro Nudge */}
           {timeline?.should_show_paywall ? (
             <View style={styles.paywallWrap}>
               <Surface tone="stone" style={styles.paywallBanner}>
@@ -234,7 +239,7 @@ export default function JourneyMapScreen() {
                       KEEP YOUR MOMENTUM
                     </AppText>
                     <AppText variant="cardHeading">
-                      Stage 3 done! Unlock daily rewiring & Stages 4 and 5.
+                      Unlock Stages 3 and beyond forever for a one-time $29.
                     </AppText>
                   </View>
                 </View>
@@ -280,6 +285,7 @@ export default function JourneyMapScreen() {
                 celebration={pendingCelebration}
                 onCelebrationComplete={consumeCelebration}
                 onLayoutComputed={setWorldLayout}
+                isProUser={isPro}
               />
             </View>
           )}
@@ -307,6 +313,7 @@ export default function JourneyMapScreen() {
       {/* Animated Stage Details Bottom Sheet */}
       <StagePreviewSheet
         stage={selectedStage}
+        isProUser={isPro}
         onClose={() => setSelectedStage(null)}
         onStartExercise={(stageNum) => {
           setSelectedStage(null);

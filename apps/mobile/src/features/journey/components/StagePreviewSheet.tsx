@@ -14,7 +14,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Clock, Crown, Lock, Sparkles, Star, X } from 'lucide-react-native';
+import { Crown, Lock, SkipForward, Sparkles, Star, X } from 'lucide-react-native';
 
 import { StageNode } from '@/api/client';
 import { AppText, Button } from '@/components';
@@ -26,6 +26,7 @@ import { StageStars } from './StageStars';
 interface StagePreviewSheetProps {
   stage: StageNode | null;
   isGuest?: boolean;
+  isProUser?: boolean;
   onClose: () => void;
   onStartExercise: (stageNumber: number) => void;
   onUnlockPro: () => void;
@@ -36,6 +37,7 @@ interface StagePreviewSheetProps {
 export function StagePreviewSheet({
   stage,
   isGuest = false,
+  isProUser = false,
   onClose,
   onStartExercise,
   onUnlockPro,
@@ -102,6 +104,7 @@ export function StagePreviewSheet({
 
   const meta = getStageMeta(stage.stage_number, stage.pillar, stage.title);
   const isCompleted = stage.status === 'completed';
+  const isSkipped = stage.status === 'skipped';
   const isCurrent = stage.status === 'current';
   const isProLocked = stage.status === 'pro_locked';
   const isLocked = stage.status === 'locked';
@@ -109,7 +112,10 @@ export function StagePreviewSheet({
 
   let badgeBg: string = colors.brand.cobalt;
   let iconTint: string = colors.text.inverse;
-  if (isCurrent) {
+  if (isSkipped) {
+    badgeBg = colors.background.primary;
+    iconTint = colors.text.secondary;
+  } else if (isCurrent) {
     badgeBg = colors.brand.mustard;
     iconTint = colors.brand.ink;
   } else if (isLocked || isProLocked) {
@@ -161,9 +167,17 @@ export function StagePreviewSheet({
 
             {/* Exercise Hero Row */}
             <View style={styles.heroRow}>
-              <View style={[styles.iconBadge, { backgroundColor: badgeBg }]}>
+              <View
+                style={[
+                  styles.iconBadge,
+                  { backgroundColor: badgeBg },
+                  isSkipped && styles.iconBadgeSkipped,
+                ]}
+              >
                 {isProLocked ? (
                   <Crown size={26} color={iconTint} strokeWidth={2.3} />
+                ) : isSkipped ? (
+                  <SkipForward size={24} color={iconTint} strokeWidth={2.3} />
                 ) : isLocked ? (
                   <Lock size={24} color={iconTint} strokeWidth={2.3} />
                 ) : (
@@ -193,12 +207,6 @@ export function StagePreviewSheet({
             {/* Metadata Chips + Earned Stars */}
             <View style={styles.metaRow}>
               <View style={styles.chip}>
-                <Clock size={14} color={colors.text.secondary} strokeWidth={2.2} />
-                <AppText variant="caption" tone="primary">
-                  {stage.duration_label}
-                </AppText>
-              </View>
-              <View style={styles.chip}>
                 <Sparkles size={14} color={colors.brand.cobalt} strokeWidth={2.2} />
                 <AppText variant="caption" tone="cobalt">
                   +{stage.xp_reward} XP
@@ -216,6 +224,17 @@ export function StagePreviewSheet({
                     {stars}/3 Stars
                   </AppText>
                 </View>
+              ) : isSkipped ? (
+                <View style={[styles.chip, styles.skippedChip]}>
+                  <SkipForward
+                    size={13}
+                    color={colors.text.secondary}
+                    strokeWidth={2.2}
+                  />
+                  <AppText variant="caption" tone="secondary">
+                    Skipped
+                  </AppText>
+                </View>
               ) : null}
             </View>
 
@@ -223,11 +242,9 @@ export function StagePreviewSheet({
               <View style={styles.starsBox}>
                 <StageStars stars={stars} />
                 <AppText variant="caption" tone="secondary">
-                  {stars === 0
-                    ? 'Skipped for now. Replay anytime to earn up to 3 stars.'
-                    : stars === 3
-                      ? 'Mastered! Feel free to replay anytime.'
-                      : 'Completed! Replay to sharpen your best score.'}
+                  {stars === 3
+                    ? 'Mastered! Feel free to replay anytime.'
+                    : 'Completed! Replay to sharpen your best score.'}
                 </AppText>
               </View>
             ) : null}
@@ -237,29 +254,33 @@ export function StagePreviewSheet({
               isCompleted ? (
                 <View style={styles.ctaGroup}>
                   <AppText variant="supporting" tone="secondary">
-                    {stars === 0
-                      ? 'You skipped Stage 1 for now. Replay circuit. anytime, or sign up to continue to Stage 2.'
-                      : `You earned ${stars}/3 stars on circuit. Replay anytime to aim for 3 stars, or save your progress to continue.`}
+                    You earned {stars}/3 stars on circuit. Replay anytime to aim
+                    for 3 stars, or save your progress to continue.
                   </AppText>
                   <Button
                     label="Replay Stage 1"
                     variant="secondary"
                     onPress={onReplayGuestStage1 ?? (() => onStartExercise(1))}
                   />
+                  <Button label="Save progress & continue →" onPress={onGuestAuth} />
+                </View>
+              ) : isSkipped ? (
+                <View style={styles.ctaGroup}>
+                  <AppText variant="supporting" tone="secondary">
+                    You skipped Stage 1 for now. Play circuit. anytime, or sign
+                    up to continue to Stage 2.
+                  </AppText>
                   <Button
-                    label={
-                      stars === 0
-                        ? 'Sign up & continue →'
-                        : 'Save progress & continue →'
-                    }
-                    onPress={onGuestAuth}
+                    label="Play Stage 1"
+                    variant="secondary"
+                    onPress={onReplayGuestStage1 ?? (() => onStartExercise(1))}
                   />
+                  <Button label="Sign up & continue →" onPress={onGuestAuth} />
                 </View>
               ) : (
                 <View style={styles.ctaGroup}>
                   <AppText variant="supporting" tone="secondary">
-                    Get at least 1 answer right to earn a star and complete Stage
-                    1.
+                    Connect the power source to the bulb to complete Stage 1.
                   </AppText>
                   <Button
                     label="Try Stage 1 again →"
@@ -268,7 +289,15 @@ export function StagePreviewSheet({
                 </View>
               )
             ) : isGuest ? (
-              isLocked ? (
+              isProLocked ? (
+                <View style={styles.ctaGroup}>
+                  <AppText variant="supporting" tone="secondary">
+                    Stages 3, 4, and 5 unlock with Lifetime Pro ($29 one-time).
+                    Sign up first to save your progress.
+                  </AppText>
+                  <Button label="Sign up to continue →" onPress={onGuestAuth} />
+                </View>
+              ) : isLocked ? (
                 <View style={styles.ctaGroup}>
                   <AppText variant="supporting" tone="secondary">
                     Complete Stage {Math.max(1, stage.stage_number - 1)} first to
@@ -279,15 +308,25 @@ export function StagePreviewSheet({
               ) : (
                 <View style={styles.ctaGroup}>
                   <AppText variant="supporting" tone="secondary">
-                    Create your free account or sign in to save Stage 1 and
-                    unlock Stage {stage.stage_number}.
+                    Create your free account or sign in to continue to Stage{' '}
+                    {stage.stage_number}.
                   </AppText>
-                  <Button label="Save progress & continue →" onPress={onGuestAuth} />
+                  <Button label="Sign up & continue →" onPress={onGuestAuth} />
                 </View>
               )
+            ) : isProUser && stage.stage_number >= 3 ? (
+              <Button
+                label="Open stage →"
+                onPress={() => onStartExercise(stage.stage_number)}
+              />
             ) : isCurrent ? (
               <Button
                 label="Start challenge →"
+                onPress={() => onStartExercise(stage.stage_number)}
+              />
+            ) : isSkipped ? (
+              <Button
+                label="Play skipped stage →"
                 onPress={() => onStartExercise(stage.stage_number)}
               />
             ) : isCompleted ? (
@@ -299,8 +338,8 @@ export function StagePreviewSheet({
             ) : isProLocked ? (
               <View style={styles.ctaGroup}>
                 <AppText variant="supporting" tone="secondary">
-                  Stages 4 and 5 require Lifetime Pro. One-time $29 unlock with
-                  zero subscriptions.
+                  Stages 3, 4, and 5 require Lifetime Pro. One-time $29 unlock
+                  with zero subscriptions.
                 </AppText>
                 <Button label="Unlock Lifetime Pro ($29)" onPress={onUnlockPro} />
               </View>
@@ -388,6 +427,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  iconBadgeSkipped: {
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: '#9A9284',
+  },
   titleCol: {
     flex: 1,
     gap: 2,
@@ -411,6 +455,10 @@ const styles = StyleSheet.create({
   scoreChip: {
     backgroundColor: '#FBF2DB',
     borderColor: colors.brand.mustard,
+  },
+  skippedChip: {
+    borderStyle: 'dashed',
+    borderColor: '#9A9284',
   },
   starsBox: {
     backgroundColor: colors.background.primary,

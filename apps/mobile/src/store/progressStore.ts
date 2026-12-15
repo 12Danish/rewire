@@ -298,6 +298,38 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
     if (!token) throw new Error('Not authenticated');
 
     const idempotencyKey = generateUuidV4();
+
+    // Optimistically update local timeline immediately so the map reflects skipped + next stage cleanly
+    const prevTimeline = get().timeline;
+    if (prevTimeline) {
+      const nextStages = prevTimeline.stages.map((s) => {
+        if (s.stage_number === stageNumber && s.status !== 'completed') {
+          return { ...s, status: 'skipped' as const, best_score: 0, best_stars: 0 };
+        }
+        if (
+          s.stage_number === stageNumber + 1 &&
+          s.status === 'locked' &&
+          (!s.requires_pro || prevTimeline.is_lifetime_pro)
+        ) {
+          return { ...s, status: 'current' as const };
+        }
+        return s;
+      });
+      set({
+        timeline: {
+          ...prevTimeline,
+          should_show_paywall:
+            !prevTimeline.is_lifetime_pro &&
+            nextStages
+              .filter((s) => s.stage_number <= 2)
+              .every((s) => s.status === 'completed' || s.status === 'skipped'),
+          stages: nextStages,
+        },
+        pendingCelebration: null,
+        error: null,
+      });
+    }
+
     set({ loading: true, error: null });
     try {
       const result = await completeStageApi(
