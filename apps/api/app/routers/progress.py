@@ -261,6 +261,15 @@ async def complete_stage(
             tz_name=payload.tz,
         )
     else:
+        # Stages 1 and 2 are scored by replaying the game, never by a claimed score
+        if (stage_number == 1 and payload.circuit is None) or (
+            stage_number == 2 and payload.echo is None
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Game results are required to complete this stage.",
+            )
+
         effective_score = payload.score
         if payload.circuit is not None:
             if stage_number != 1:

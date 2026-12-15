@@ -44,7 +44,32 @@ from app.services.scoring import (
     compute_training_points,
     score_to_stars,
 )
+from app.services.echo_validator import ECHO_CHALLENGE_SPECS
 from app.services.streaks import compute_streaks
+from tests.test_circuit_game import OPTIMAL_8_MOVES
+
+
+def _circuit(extra_turns: int = 0) -> dict:
+    """Solved Circuit run; extra full rotations of one tile lower the score."""
+    return {
+        "puzzle_id": "circuit_001",
+        "puzzle_version": 1,
+        "moves": [{"row": 3, "col": 0}] * (4 * extra_turns) + OPTIMAL_8_MOVES,
+        "elapsed_ms": 20_000,
+    }
+
+
+def _perfect_echo() -> dict:
+    spec = ECHO_CHALLENGE_SPECS[("echo_set_01", 1)]
+    return {
+        "challenge_id": spec.challenge_id,
+        "config_version": spec.config_version,
+        "elapsed_ms": 46_000,
+        "rounds": [
+            {"round_index": i, "recalled_nodes": list(nodes)}
+            for i, nodes in enumerate(spec.rounds)
+        ],
+    }
 
 
 def _weights(
@@ -392,22 +417,24 @@ class DatabaseProgressionIntegrationTests(unittest.IsolatedAsyncioTestCase):
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             headers = {"Authorization": f"Bearer {token}"}
 
-            # 1. Zero-star attempt awards 0 XP, 0 cognitive pts, keeps Stage 2 locked
+            # 1. A claimed score without game results is rejected
             r_zero = await client.post(
                 "/progress/stages/1/complete",
                 headers=headers,
-                json={"score": 0, "idempotency_key": f"k-zero-{uuid.uuid4()}", "tz": "UTC"},
+                json={"score": 100, "idempotency_key": f"k-zero-{uuid.uuid4()}", "tz": "UTC"},
             )
-            self.assertEqual(r_zero.status_code, 200)
-            self.assertEqual(r_zero.json()["points_earned"], 0)
-            self.assertEqual(r_zero.json()["earned_stars"], 0)
+            self.assertEqual(r_zero.status_code, 422)
+            r_echo = await client.post(
+                "/progress/stages/2/complete", headers=headers, json={"score": 100}
+            )
+            self.assertEqual(r_echo.status_code, 422)
 
-            # 2. First passing attempt on Stage 1 with 50% (2 stars, 67 cognitive pts)
+            # 2. First passing attempt on Stage 1 with a 12-move solve (2 stars)
             idem_1 = f"k-s1-{uuid.uuid4()}"
             r1 = await client.post(
                 "/progress/stages/1/complete",
                 headers=headers,
-                json={"score": 50, "idempotency_key": idem_1, "tz": "UTC"},
+                json={"circuit": _circuit(1), "idempotency_key": idem_1, "tz": "UTC"},
             )
             self.assertEqual(r1.status_code, 200)
             d1 = r1.json()
@@ -423,28 +450,28 @@ class DatabaseProgressionIntegrationTests(unittest.IsolatedAsyncioTestCase):
             r_dup = await client.post(
                 "/progress/stages/1/complete",
                 headers=headers,
-                json={"score": 50, "idempotency_key": idem_1, "tz": "UTC"},
+                json={"circuit": _circuit(1), "idempotency_key": idem_1, "tz": "UTC"},
             )
             self.assertEqual(r_dup.status_code, 200)
             self.assertEqual(r_dup.json()["total_clarity_points"], xp_after_first)
             self.assertEqual(r_dup.json()["newly_unlocked_achievements"], [])
 
-            # 4. Improved replay on Stage 1 (90% -> 3 stars) grants ONLY incremental cognitive pts (+33)
+            # 4. Improved replay on Stage 1 (optimal -> 3 stars) grants ONLY incremental cognitive pts
             r_up = await client.post(
                 "/progress/stages/1/complete",
                 headers=headers,
-                json={"score": 90, "idempotency_key": f"k-up-{uuid.uuid4()}", "tz": "UTC"},
+                json={"circuit": _circuit(), "idempotency_key": f"k-up-{uuid.uuid4()}", "tz": "UTC"},
             )
             self.assertEqual(r_up.status_code, 200)
             self.assertEqual(r_up.json()["earned_stars"], 3)
             self.assertGreater(r_up.json()["cognitive_points_earned"], 0)
             self.assertLess(r_up.json()["cognitive_points_earned"], 45)
 
-            # 5. Lower replay on Stage 1 (40% -> 2 stars) grants 0 cognitive pts & preserves 3-star best
+            # 5. Lower replay on Stage 1 (20 moves -> 1 star) grants 0 cognitive pts & preserves 3-star best
             r_low = await client.post(
                 "/progress/stages/1/complete",
                 headers=headers,
-                json={"score": 40, "idempotency_key": f"k-low-{uuid.uuid4()}", "tz": "UTC"},
+                json={"circuit": _circuit(3), "idempotency_key": f"k-low-{uuid.uuid4()}", "tz": "UTC"},
             )
             self.assertEqual(r_low.status_code, 200)
             self.assertTrue(r_low.json()["is_replay_without_gain"])
@@ -455,7 +482,12 @@ class DatabaseProgressionIntegrationTests(unittest.IsolatedAsyncioTestCase):
                 rs = await client.post(
                     f"/progress/stages/{stg}/complete",
                     headers=headers,
-                    json={"score": 85, "idempotency_key": f"k-s{stg}-{uuid.uuid4()}", "tz": "UTC"},
+                    json={
+                        "score": 85,
+                        "idempotency_key": f"k-s{stg}-{uuid.uuid4()}",
+                        "tz": "UTC",
+                        **({"echo": _perfect_echo()} if stg == 2 else {}),
+                    },
                 )
                 self.assertEqual(rs.status_code, 200)
 

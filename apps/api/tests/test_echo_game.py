@@ -19,6 +19,8 @@ SET_01_R1 = ["n0", "n4", "n2"]
 SET_01_R2 = ["n3", "n1", "n5", "n7", "n6"]
 SET_01_R3 = ["n6", "n3", "n0", "n1", "n4", "n5", "n8"]
 
+from tests.test_circuit_game import OPTIMAL_8_MOVES
+
 
 class EchoValidatorUnitTests(unittest.TestCase):
     def test_all_six_curated_sets_and_star_tiers(self):
@@ -162,7 +164,16 @@ class EchoApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
             r_s1 = await client.post(
                 "/progress/stages/1/complete",
                 headers=headers,
-                json={"score": 100, "idempotency_key": f"s1-{uuid.uuid4()}", "tz": "UTC"},
+                json={
+                    "idempotency_key": f"s1-{uuid.uuid4()}",
+                    "tz": "UTC",
+                    "circuit": {
+                        "puzzle_id": "circuit_001",
+                        "puzzle_version": 1,
+                        "moves": OPTIMAL_8_MOVES,
+                        "elapsed_ms": 20_000,
+                    },
+                },
             )
             self.assertEqual(r_s1.status_code, 200)
             xp_after_s1 = r_s1.json()["total_clarity_points"]

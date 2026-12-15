@@ -1,8 +1,8 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class CreateCheckoutPayload(BaseModel):
-    return_url: str | None = None
+    return_url: str | None = Field(default=None, max_length=2048)
 
 
 class CheckoutSessionResponse(BaseModel):
@@ -11,7 +11,7 @@ class CheckoutSessionResponse(BaseModel):
 
 
 class ConfirmSessionPayload(BaseModel):
-    session_id: str
+    session_id: str = Field(..., min_length=1, max_length=255)
 
 
 class BillingStatusResponse(BaseModel):

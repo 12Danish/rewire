@@ -30,12 +30,17 @@ app = FastAPI(
     version="0.2.0",
     description="Backend API for rewire.: The art of thinking.",
     lifespan=lifespan,
+    # Interactive docs and the API schema are for local development only
+    docs_url="/docs" if settings.debug else None,
+    redoc_url="/redoc" if settings.debug else None,
+    openapi_url="/openapi.json" if settings.debug else None,
 )
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"] if settings.app_env == "development" else settings.cors_origins,
-    allow_credentials=True,
+    # Auth uses bearer tokens, never cookies
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )

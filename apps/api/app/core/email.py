@@ -11,6 +11,9 @@ from app.core.config import settings
 logger = logging.getLogger("rewire.email")
 
 RESEND_API_URL = "https://api.resend.com/emails"
+EMAIL_UNAVAILABLE_MESSAGE = (
+    "Could not send verification email right now. Please try again in a moment."
+)
 
 
 def _build_magic_code_html(code: str) -> str:
@@ -80,17 +83,20 @@ async def send_magic_code_email(to_email: str, code: str) -> bool:
     if settings.smtp_user.strip() and settings.smtp_password.strip():
         try:
             await asyncio.to_thread(_send_via_smtp_sync, to_email, code)
-            logger.info("Sent verification code via SMTP to %s", to_email)
+            logger.info("Sent verification code via SMTP")
             return True
         except smtplib.SMTPAuthenticationError as exc:
-            logger.error("SMTP authentication failed for %s: %s", settings.smtp_user, exc)
+            logger.error(
+                "SMTP login failed. Check SMTP_USER and SMTP_PASSWORD (code %s)",
+                exc.smtp_code,
+            )
             raise RuntimeError(
-                "Gmail SMTP login failed. Check SMTP_USER and your 16-character Google App Password in apps/api/.env."
+                EMAIL_UNAVAILABLE_MESSAGE
             ) from exc
         except Exception as exc:
-            logger.error("SMTP send failed for %s: %s", to_email, exc)
+            logger.error("SMTP send failed: %s", type(exc).__name__)
             raise RuntimeError(
-                "Could not send verification email right now. Please try again in a moment."
+                EMAIL_UNAVAILABLE_MESSAGE
             ) from exc
 
     # 2. Resend API fallback (if SMTP is not configured)
@@ -115,13 +121,11 @@ async def send_magic_code_email(to_email: str, code: str) -> bool:
                 return True
 
             logger.error(
-                "Resend API rejected delivery to %s (%s): %s",
-                to_email,
+                "Resend API rejected delivery (%s). A verified domain is required.",
                 response.status_code,
-                response.text,
             )
             raise RuntimeError(
-                "Verification email could not be sent via Resend. Configure Gmail SMTP (SMTP_USER & SMTP_PASSWORD) in apps/api/.env to send to any email address."
+                EMAIL_UNAVAILABLE_MESSAGE
             )
 
     return False
