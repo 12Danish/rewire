@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" role="img" font-family="Inter, Arial, Helvetica, sans-serif">
+<title>Saving offline</title><desc>Finish a stage, save on phone, send to server. If saved, the phone copy is removed and results show. If there is no connection, the result is kept and sent again when the map opens.</desc>
+<defs><marker id="a0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#171717"/></marker><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#243BC5"/></marker><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#FA6394"/></marker></defs>
+<rect width="1600" height="900" fill="#F5F0E6"/>
+<text x="60" y="74" font-size="38" font-weight="700" fill="#171717" text-anchor="start">Saving offline</text>
+<text x="60" y="110" font-size="20" font-weight="400" fill="#53534D" text-anchor="start">A passed stage is stored on the phone first, so a bad connection does not lose it</text>
+<rect x="60" y="180" width="310" height="130" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="215.0" y="224.86" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">Pass a stage</text>
+<text x="215.0" y="254.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">The game runs</text>
+<text x="215.0" y="279.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">on the phone</text>
+<rect x="450" y="180" width="310" height="130" rx="14" fill="#E0E4F7" stroke="#243BC5" stroke-width="2"/>
+<text x="605.0" y="224.86" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">Save on the phone</text>
+<text x="605.0" y="254.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Before anything</text>
+<text x="605.0" y="279.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">is sent</text>
+<rect x="840" y="180" width="310" height="130" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="995.0" y="237.36" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">Send to the API</text>
+<text x="995.0" y="267.36" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">With a unique run ID</text>
+<rect x="1230" y="180" width="310" height="130" rx="14" fill="#DDEBDF" stroke="#287A50" stroke-width="2"/>
+<text x="1385.0" y="224.86" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">Saved</text>
+<text x="1385.0" y="254.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Show the results and</text>
+<text x="1385.0" y="279.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">remove the phone copy</text>
+<polyline points="374,245 444,245" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)"/>
+<polyline points="764,245 834,245" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)"/>
+<polyline points="1154,245 1224,245" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)"/>
+<text x="1190" y="228" font-size="18" font-weight="700" fill="#287A50" text-anchor="middle">OK</text>
+<rect x="840" y="430" width="310" height="130" rx="14" fill="#FDE8F0" stroke="#FA6394" stroke-width="2"/>
+<text x="995.0" y="487.36" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">Keep on the phone</text>
+<text x="995.0" y="517.36" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Latest 10 unsent results</text>
+<rect x="450" y="430" width="310" height="130" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="605.0" y="474.86" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">Open the map online</text>
+<text x="605.0" y="504.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Unsent results are</text>
+<text x="605.0" y="529.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">sent again</text>
+<polyline points="1045,314 1045,424" fill="none" stroke="#FA6394" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a2)"/>
+<text x="1060" y="376" font-size="18" font-weight="700" fill="#B53670" text-anchor="start">No connection or server error</text>
+<polyline points="836,495 766,495" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)"/>
+<polyline points="605,426 605,370 920,370 920,316" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)"/>
+<text x="60" y="480" font-size="19" font-weight="400" fill="#53534D" text-anchor="start">The run ID means a result</text>
+<text x="60" y="507" font-size="19" font-weight="400" fill="#53534D" text-anchor="start">sent twice counts once.</text>
+<rect x="60" y="630" width="920" height="210" rx="20" fill="#E5DFD2"/>
+<text x="84" y="670" font-size="22" font-weight="700" fill="#171717" text-anchor="start">Stored on the phone</text>
+<text x="84" y="710" font-size="20" font-weight="400" fill="#171717" text-anchor="start">•  Sign-in token, in secure storage</text>
+<text x="84" y="742" font-size="20" font-weight="400" fill="#171717" text-anchor="start">•  Circuit result from before sign-in, sent once you sign in</text>
+<text x="84" y="774" font-size="20" font-weight="400" fill="#171717" text-anchor="start">•  Unsent stage results</text>
+<text x="84" y="806" font-size="20" font-weight="400" fill="#171717" text-anchor="start">•  Sound, intro and tutorial settings</text>
+<rect x="1010" y="630" width="530" height="210" rx="20" fill="#E5DFD2"/>
+<text x="1034" y="670" font-size="22" font-weight="700" fill="#171717" text-anchor="start">Needs a connection</text>
+<text x="1034" y="710" font-size="20" font-weight="400" fill="#171717" text-anchor="start">•  Opening a signed-in account</text>
+<text x="1034" y="742" font-size="20" font-weight="400" fill="#171717" text-anchor="start">•  Sign-in codes</text>
+<text x="1034" y="774" font-size="20" font-weight="400" fill="#171717" text-anchor="start">•  Loading the map and stats</text>
+<text x="1034" y="806" font-size="20" font-weight="400" fill="#171717" text-anchor="start">•  Payments</text>
+</svg>

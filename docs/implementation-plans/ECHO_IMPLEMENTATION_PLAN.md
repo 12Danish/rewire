@@ -71,8 +71,8 @@ Because visible connecting pathways and consistent musical pitches supply multim
 
 ### 3.3 Documentation vs. Implementation Inconsistencies Noted
 - `docs/BLUEPRINT.md` still describes an auth-first onboarding order, Reanimated 3, and `assets/noodle/`, whereas the actual app uses guest-first Awakening -> Stage 1 `circuit.` -> Spark -> Preview -> Auth, Reanimated `4.7.1`, and `assets/images/noodle-*.png`.
-- `docs/CIRCUIT_IMPLEMENTATION_PLAN.md` lists a standalone `ElectricalFlow.tsx` file, whereas live electrical flow was implemented directly inside `CircuitWire.tsx` + `CircuitBoard.tsx`.
-- `GameHeader.tsx` has already evolved beyond `docs/CIRCUIT_IMPLEMENTATION_PLAN.md` (commit `cc11e3d`) to include `backIcon?: 'back' | 'home'` and `onHint?: () => void`, plus `Skip stage` support exists in both backend (`record_stage_skip`) and mobile (`progressStore.skipStage`). Echo will inherit Home, Hint (`?`), Mute, and Skip stage out of the box.
+- `docs/implementation-plans/CIRCUIT_IMPLEMENTATION_PLAN.md` lists a standalone `ElectricalFlow.tsx` file, whereas live electrical flow was implemented directly inside `CircuitWire.tsx` + `CircuitBoard.tsx`.
+- `GameHeader.tsx` has already evolved beyond `docs/implementation-plans/CIRCUIT_IMPLEMENTATION_PLAN.md` (commit `cc11e3d`) to include `backIcon?: 'back' | 'home'` and `onHint?: () => void`, plus `Skip stage` support exists in both backend (`record_stage_skip`) and mobile (`progressStore.skipStage`). Echo will inherit Home, Hint (`?`), Mute, and Skip stage out of the box.
 
 ---
 
@@ -620,7 +620,7 @@ Extends existing FastAPI progression without parallel routes or duplicate transa
 
 ### Phase 8 — Polish, Device QA & Visual Verification
 - **Objective:** Inspect real mobile-viewport renders and physical Expo Go gesture/audio feel, tune timings/radii, verify accessibility, and finalize documentation.
-- **Affected Files:** Tuning in `echoConfig.ts` / `constants.ts`, update `docs/ECHO_IMPLEMENTATION_PLAN.md` verification record.
+- **Affected Files:** Tuning in `echoConfig.ts` / `constants.ts`, update `docs/implementation-plans/ECHO_IMPLEMENTATION_PLAN.md` verification record.
 - **Dependencies:** Phases 1–7.
 - **Tasks:** Run full TS + Python test suites; visually inspect screenshots across all game states (dormant, observing, dissolving, tracing, error, success, 3-star celebration, 0-star retry); verify physical-device pitch shifting, haptics, mute, reduced motion, and Circuit regression check.
 - **Acceptance Criteria:** Zero layout overflow on `360x800`, smooth gesture tracking on phone, zero Circuit regressions, zero em/en dashes in UI strings.

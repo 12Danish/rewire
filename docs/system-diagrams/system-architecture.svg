@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 920" width="1600" height="920" role="img" font-family="Inter, Arial, Helvetica, sans-serif">
+<title>System architecture</title><desc>The phone app talks to the FastAPI backend over HTTPS. The backend uses Neon Postgres, Brevo for email and Stripe for payments.</desc>
+<defs><marker id="a0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#171717"/></marker><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#243BC5"/></marker><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#FA6394"/></marker></defs>
+<rect width="1600" height="920" fill="#F5F0E6"/>
+<text x="60" y="74" font-size="38" font-weight="700" fill="#171717" text-anchor="start">System architecture</text>
+<text x="60" y="110" font-size="20" font-weight="400" fill="#53534D" text-anchor="start">What each part does and how they talk to each other</text>
+<rect x="60" y="160" width="430" height="700" rx="20" fill="#E5DFD2"/>
+<text x="84" y="200" font-size="22" font-weight="700" fill="#171717" text-anchor="start">Mobile app (frontend)</text>
+<text x="84" y="226" font-size="18" font-weight="400" fill="#53534D" text-anchor="start">Expo and React Native</text>
+<rect x="90" y="255" width="370" height="116" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="275.0" y="305.36" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">Screens</text>
+<text x="275.0" y="335.36" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Expo Router</text>
+<rect x="90" y="401" width="370" height="116" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="275.0" y="438.86" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">Games</text>
+<text x="275.0" y="468.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">circuit. and echo. run</text>
+<text x="275.0" y="493.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">on the phone</text>
+<rect x="90" y="547" width="370" height="116" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="275.0" y="597.36" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">App state</text>
+<text x="275.0" y="627.36" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Zustand stores</text>
+<rect x="90" y="693" width="370" height="116" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="275.0" y="743.36" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">Phone storage</text>
+<text x="275.0" y="773.36" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Sign-in and unsent results</text>
+<rect x="640" y="160" width="430" height="470" rx="20" fill="#E5DFD2"/>
+<text x="664" y="200" font-size="22" font-weight="700" fill="#171717" text-anchor="start">API (backend)</text>
+<text x="664" y="226" font-size="18" font-weight="400" fill="#53534D" text-anchor="start">FastAPI on FastAPI Cloud</text>
+<rect x="670" y="250" width="370" height="106" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="855.0" y="282.86" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">Routes</text>
+<text x="855.0" y="312.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Sign-in, questions,</text>
+<text x="855.0" y="337.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">progress, payments</text>
+<rect x="670" y="372" width="370" height="106" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="855.0" y="404.86" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">Game checks and scoring</text>
+<text x="855.0" y="434.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Replays moves, awards</text>
+<text x="855.0" y="459.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">stars, XP and skills</text>
+<rect x="670" y="494" width="370" height="106" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="855.0" y="539.36" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">Database access</text>
+<text x="855.0" y="569.36" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">SQLAlchemy and Alembic</text>
+<rect x="1220" y="250" width="320" height="230" rx="14" fill="#E0E4F7" stroke="#243BC5" stroke-width="2"/>
+<text x="1380.0" y="319.86" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">Database</text>
+<text x="1380.0" y="349.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Neon Postgres</text>
+<text x="1380.0" y="374.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle"></text>
+<text x="1380.0" y="399.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Accounts, progress,</text>
+<text x="1380.0" y="424.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">scores and payments</text>
+<rect x="640" y="720" width="200" height="120" rx="14" fill="#FDE8F0" stroke="#FA6394" stroke-width="2"/>
+<text x="740.0" y="759.86" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">Brevo</text>
+<text x="740.0" y="789.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Sends email</text>
+<text x="740.0" y="814.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">sign-in codes</text>
+<rect x="870" y="720" width="200" height="120" rx="14" fill="#F6E6BC" stroke="#171717" stroke-width="2"/>
+<text x="970.0" y="759.86" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">Stripe</text>
+<text x="970.0" y="789.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Takes payments</text>
+<text x="970.0" y="814.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">(test mode)</text>
+<polyline points="496,395 634,395" fill="none" stroke="#243BC5" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a1)" marker-start="url(#a1)"/>
+<text x="565" y="370" font-size="18" font-weight="700" fill="#243BC5" text-anchor="middle">HTTPS</text>
+<text x="565" y="428" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">JSON</text>
+<polyline points="1076,365 1214,365" fill="none" stroke="#243BC5" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a1)" marker-start="url(#a1)"/>
+<text x="1145" y="340" font-size="18" font-weight="700" fill="#243BC5" text-anchor="middle">SQL</text>
+<polyline points="740,636 740,714" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)"/>
+<polyline points="970,636 970,714" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)" marker-start="url(#a0)"/>
+<text x="728" y="682" font-size="17" font-weight="400" fill="#53534D" text-anchor="end">codes</text>
+<text x="984" y="682" font-size="17" font-weight="400" fill="#53534D" text-anchor="start">checkout, payment notice</text>
+<text x="1220" y="540" font-size="19" font-weight="400" fill="#53534D" text-anchor="start">The app never connects to</text>
+<text x="1220" y="567" font-size="19" font-weight="400" fill="#53534D" text-anchor="start">the database directly, and</text>
+<text x="1220" y="594" font-size="19" font-weight="400" fill="#53534D" text-anchor="start">secrets stay on the backend.</text>
+</svg>

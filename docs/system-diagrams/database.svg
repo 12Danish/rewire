@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1060" width="1600" height="1060" role="img" font-family="Inter, Arial, Helvetica, sans-serif">
+<title>Database</title><desc>users links to seven tables. exercise_metadata and achievement_definitions are reference tables. magic_codes is matched by email.</desc>
+<defs><marker id="a0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#171717"/></marker><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#243BC5"/></marker><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#FA6394"/></marker></defs>
+<rect width="1600" height="1060" fill="#F5F0E6"/>
+<text x="60" y="74" font-size="38" font-weight="700" fill="#171717" text-anchor="start">Database</text>
+<text x="60" y="110" font-size="20" font-weight="400" fill="#53534D" text-anchor="start">The 11 Postgres tables and how they connect</text>
+<text x="220.0" y="165" font-size="20" font-weight="700" fill="#53534D" text-anchor="middle">Account</text>
+<text x="795.0" y="165" font-size="20" font-weight="700" fill="#53534D" text-anchor="middle">Belongs to one user</text>
+<text x="1375.0" y="165" font-size="20" font-weight="700" fill="#53534D" text-anchor="middle">Reference lists</text>
+<rect x="60" y="505" width="320" height="170" rx="14" fill="#243BC5" stroke="#243BC5" stroke-width="2"/>
+<text x="220.0" y="570.82" font-size="26" font-weight="700" fill="#FFFFFF" text-anchor="middle">users</text>
+<text x="220.0" y="600.82" font-size="18" font-weight="400" fill="#FFFFFF" text-anchor="middle">Email, display name,</text>
+<text x="220.0" y="625.82" font-size="18" font-weight="400" fill="#FFFFFF" text-anchor="middle">Pro status, XP, streak</text>
+<polyline points="380,590 470,590" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="470,236 470,944" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round"/>
+<rect x="560" y="190" width="470" height="92" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="795.0" y="227.72" font-size="21" font-weight="700" fill="#171717" text-anchor="middle">diagnostic_profiles</text>
+<text x="795.0" y="257.72" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Opening answers and starting point</text>
+<polyline points="470,236 554,236" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)"/>
+<text x="508" y="222" font-size="15" font-weight="400" fill="#53534D" text-anchor="middle">1:1</text>
+<rect x="560" y="308" width="470" height="92" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="795.0" y="345.72" font-size="21" font-weight="700" fill="#171717" text-anchor="middle">stage_attempts</text>
+<text x="795.0" y="375.72" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Every finished or skipped stage</text>
+<polyline points="470,354 554,354" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)"/>
+<text x="508" y="340" font-size="15" font-weight="400" fill="#53534D" text-anchor="middle">1:many</text>
+<rect x="560" y="426" width="470" height="92" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="795.0" y="463.72" font-size="21" font-weight="700" fill="#171717" text-anchor="middle">cognitive_point_ledger</text>
+<text x="795.0" y="493.72" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Skill points earned per attempt</text>
+<polyline points="470,472 554,472" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)"/>
+<text x="508" y="458" font-size="15" font-weight="400" fill="#53534D" text-anchor="middle">1:many</text>
+<rect x="560" y="544" width="470" height="92" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="795.0" y="581.72" font-size="21" font-weight="700" fill="#171717" text-anchor="middle">user_exercise_best</text>
+<text x="795.0" y="611.72" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Best result in each game</text>
+<polyline points="470,590 554,590" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)"/>
+<text x="508" y="576" font-size="15" font-weight="400" fill="#53534D" text-anchor="middle">1:many</text>
+<rect x="560" y="662" width="470" height="92" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="795.0" y="699.72" font-size="21" font-weight="700" fill="#171717" text-anchor="middle">cognitive_snapshots</text>
+<text x="795.0" y="729.72" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Saved skill scores over time</text>
+<polyline points="470,708 554,708" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)"/>
+<text x="508" y="694" font-size="15" font-weight="400" fill="#53534D" text-anchor="middle">1:many</text>
+<rect x="560" y="780" width="470" height="92" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="795.0" y="817.72" font-size="21" font-weight="700" fill="#171717" text-anchor="middle">user_achievements</text>
+<text x="795.0" y="847.72" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Unlocked achievements</text>
+<polyline points="470,826 554,826" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)"/>
+<text x="508" y="812" font-size="15" font-weight="400" fill="#53534D" text-anchor="middle">1:many</text>
+<rect x="560" y="898" width="470" height="92" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="795.0" y="935.72" font-size="21" font-weight="700" fill="#171717" text-anchor="middle">payments</text>
+<text x="795.0" y="965.72" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Stripe checkouts and status</text>
+<polyline points="470,944 554,944" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)"/>
+<text x="508" y="930" font-size="15" font-weight="400" fill="#53534D" text-anchor="middle">1:many</text>
+<rect x="1210" y="544" width="330" height="92" rx="14" fill="#E0E4F7" stroke="#243BC5" stroke-width="2"/>
+<text x="1375.0" y="581.72" font-size="21" font-weight="700" fill="#171717" text-anchor="middle">exercise_metadata</text>
+<text x="1375.0" y="611.72" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Games and skill weights</text>
+<rect x="1210" y="780" width="330" height="92" rx="14" fill="#E0E4F7" stroke="#243BC5" stroke-width="2"/>
+<text x="1375.0" y="817.72" font-size="21" font-weight="700" fill="#171717" text-anchor="middle">achievement_definitions</text>
+<text x="1375.0" y="847.72" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">What can be unlocked</text>
+<polyline points="1204,590 1036,590" fill="none" stroke="#243BC5" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a1)"/>
+<polyline points="1204,826 1036,826" fill="none" stroke="#243BC5" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a1)"/>
+<polyline points="1030,354 1090,354 1090,472 1036,472" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)"/>
+<text x="1104" y="418" font-size="17" font-weight="400" fill="#53534D" text-anchor="start">earned from</text>
+<rect x="60" y="882" width="320" height="108" rx="14" fill="#FDE8F0" stroke="#FA6394" stroke-width="2"/>
+<text x="220.0" y="915.22" font-size="21" font-weight="700" fill="#171717" text-anchor="middle">magic_codes</text>
+<text x="220.0" y="945.22" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Short-lived sign-in codes,</text>
+<text x="220.0" y="970.22" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">matched by email</text>
+<polyline points="220,876 220,681" fill="none" stroke="#FA6394" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a2)" stroke-dasharray="7 6"/>
+</svg>

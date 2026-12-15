@@ -41,7 +41,7 @@ All findings below were verified directly against `/home/danish/rewire` on **202
   - `paywall` (`969b90b` — 1 dev tunnel regex commit ahead of `main`, already incorporated in `exercises`)
   - `timeline` (`8ce536d`), `auth` (`5b86df4`), `phase1-initial-setup` (`21605a6`)
 - **Uncommitted / Untracked Files Present (16 files — MUST BE PRESERVED):**
-  - `docs/prompt-for-initial-scene`
+  - `docs/implementation-plans/prompts/initial-scene.md`
   - `apps/mobile/assets/images/noodle-idle-transaprent.png`
   - `apps/mobile/assets/images/noodle-idle-transaprent.png:Zone.Identifier` *(WSL zone metadata artifact)*
   - `apps/mobile/assets/images/noodle_crouch.png`
@@ -256,8 +256,8 @@ All tasks below are marked `[ ]` (Not Started) until plan approval.
   - [x] Verify Expo SDK 58 (`^58.1.3`), React 19.3, Reanimated `4.7.1`, SVG `15.16.0`, and `bundledNativeModules.json` compatibility.
   - [x] Programmatically audit all 5 character images (alpha channels, bounding boxes, brain pink `#FA6394`, foot anchors) and all 10 MP3 audio files (durations, dB levels, leading/trailing silence).
   - [x] Audit existing FastAPI endpoints, SQLAlchemy models, and Zustand stores.
-  - [x] Author `docs/AWAKENING_IMPLEMENTATION_PLAN.md` and present for approval.
-- **Modified / Created Files:** `docs/AWAKENING_IMPLEMENTATION_PLAN.md` (created).
+  - [x] Author `docs/implementation-plans/AWAKENING_IMPLEMENTATION_PLAN.md` and present for approval.
+- **Modified / Created Files:** `docs/implementation-plans/AWAKENING_IMPLEMENTATION_PLAN.md` (created).
 - **Acceptance Criteria & Definition of Done:** Complete, repository-accurate plan created with zero mutations to app code, dependencies, assets, or git state.
 
 ---
@@ -500,7 +500,7 @@ All tasks below are marked `[ ]` (Not Started) until plan approval.
 - **Dependencies & Prerequisites:** Phase 9 complete.
 - **Concrete Implementation Tasks:**
   - [ ] Update `README.md` & `docs/BLUEPRINT.md` to reflect The Awakening + guest-first Signal onboarding flow and developer reset instructions.
-  - [ ] Update Section K of `docs/AWAKENING_IMPLEMENTATION_PLAN.md` with final verification logs, known limitations, and manual physical-device checklist for the 8x Loom walkthrough.
+  - [ ] Update Section K of `docs/implementation-plans/AWAKENING_IMPLEMENTATION_PLAN.md` with final verification logs, known limitations, and manual physical-device checklist for the 8x Loom walkthrough.
   - [ ] Present complete branch diff summary and await explicit user approval before any commit/push/merge/deploy.
 - **Estimated Effort:** ~1 hour.
 - **Definition of Done / Checklist:** Documentation up to date, working tree clean and verified, ready for user sign-off.
@@ -647,7 +647,7 @@ Before Phase 1 begins, please confirm (or adjust) these **4 recommended defaults
 3. **Decision 3 — Asset Preparation in Phase 1 (Recommended: Normalize Filenames + Downscale to `640×640` Lossless RGBA + Trim `340ms` Leading Silence on `wordmark_sweep.mp3`):**
    - **Recommended:** Rename the 4 PNGs to `noodle-idle.png`, `noodle-crouch.png`, `noodle-jump.png`, `noodle-celebrate.png` (preserving `noodle.jpg`), remove `noodle-idle-transaprent.png:Zone.Identifier`, resize the `1254×1254` PNGs cleanly to `640×640` RGBA (cutting GPU texture memory by 74% with zero visible quality loss at mobile screen sizes), and trim the `340ms` leading silence on `wordmark_sweep.mp3` using `ffmpeg`.
 4. **Decision 4 — Grounded Copy Alignment (Confirm Authoritative Copy):**
-   - Confirm Scene C uses **"AI had its turn." / "Now it’s yours."** (from today's spec, superseding `"Hey, thinker."` in `docs/prompt-for-initial-scene`), and confirm replacing any ungrounded `"+X% sharper"` copy on the new Achievement / Preview screens with grounded performance metrics (Accuracy %, Earned XP, Focus Pillar Activated, Stages Completed).
+   - Confirm Scene C uses **"AI had its turn." / "Now it’s yours."** (from today's spec, superseding `"Hey, thinker."` in `docs/implementation-plans/prompts/initial-scene.md`), and confirm replacing any ungrounded `"+X% sharper"` copy on the new Achievement / Preview screens with grounded performance metrics (Accuracy %, Earned XP, Focus Pillar Activated, Stages Completed).
 
 ---
 
@@ -668,7 +668,7 @@ Before Phase 1 begins, please confirm (or adjust) these **4 recommended defaults
 | **Phase 10** | Documentation updates, Loom walkthrough reset guide & final branch review | **Not Started** | Phase 9 | Final working tree audit & user sign-off |
 
 ### Decision & Progress Log
-- **2026-12-14 (Phase 0):** Completed full non-destructive audit of `~/rewire` on branch `exercises` (`a68f0e5`). Verified all 4 transparent Noodle PNGs (`1254×1254` RGBA, sampled pink `#FA6394`, documented per-pose foot/brain offsets) and all 10 MP3s (`48 kHz` stereo, identified `369ms` leading silence on `wordmark_sweep.mp3` and loudness gap between `noodle_fall.mp3` and `natural_ignite.mp3`). Verified `expo-audio@~58.0.12`, `expo-haptics@~58.0.8`, and `@react-native-async-storage/async-storage@2.2.0` are bundled in Expo Go SDK 58. Created `docs/AWAKENING_IMPLEMENTATION_PLAN.md`. Awaiting user approval before Phase 1.
+- **2026-12-14 (Phase 0):** Completed full non-destructive audit of `~/rewire` on branch `exercises` (`a68f0e5`). Verified all 4 transparent Noodle PNGs (`1254×1254` RGBA, sampled pink `#FA6394`, documented per-pose foot/brain offsets) and all 10 MP3s (`48 kHz` stereo, identified `369ms` leading silence on `wordmark_sweep.mp3` and loudness gap between `noodle_fall.mp3` and `natural_ignite.mp3`). Verified `expo-audio@~58.0.12`, `expo-haptics@~58.0.8`, and `@react-native-async-storage/async-storage@2.2.0` are bundled in Expo Go SDK 58. Created `docs/implementation-plans/AWAKENING_IMPLEMENTATION_PLAN.md`. Awaiting user approval before Phase 1.
 - **2026-12-14 (Milestone 1 — Phases 1–5):** Completed Milestone 1 on local branch `feat/awakening-onboarding`:
   - Phase 1 (`4336512`): Cleaned `:Zone.Identifier`, normalized & resized Noodle sprites to `640×640` RGBA (`noodle-{idle,crouch,jump,celebrate}.png`), trimmed `340ms` leading silence from `wordmark_sweep.mp3`, installed `expo-audio`, `expo-haptics`, `@react-native-async-storage/async-storage`, added `colors.neural` tokens, `soundController.ts`, `haptics.ts`, `onboardingStore.ts`, `useAwakeningTimeline.ts`, `useIntroAudio.ts`, `AwakeningControls.tsx`.
   - Phase 2 (`d985b8e`): Built `WordmarkScene.tsx` (right-to-left soft-edge ink dissolve), `FloatingDoodles.tsx` (30 Halton-seeded SVG doodles with headline exclusion zone), and `ThoughtScene.tsx` (staggered editorial copy + `4.0s` leftward auto-swipe).

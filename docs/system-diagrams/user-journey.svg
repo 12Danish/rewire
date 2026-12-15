@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 760" width="1600" height="760" role="img" font-family="Inter, Arial, Helvetica, sans-serif">
+<title>User journey</title><desc>Eight steps: open the app, play circuit, save progress, answer four questions, journey map, play echo, unlock Lifetime Pro, stages 3 to 5.</desc>
+<defs><marker id="a0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#171717"/></marker><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#243BC5"/></marker><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#FA6394"/></marker></defs>
+<rect width="1600" height="760" fill="#F5F0E6"/>
+<text x="60" y="74" font-size="38" font-weight="700" fill="#171717" text-anchor="start">User journey</text>
+<text x="60" y="110" font-size="20" font-weight="400" fill="#53534D" text-anchor="start">From first opening the app to unlocking every stage</text>
+<rect x="60" y="175" width="310" height="150" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="215.0" y="229.86" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">Open the app</text>
+<text x="215.0" y="259.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Meet Noodle in</text>
+<text x="215.0" y="284.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">a short intro</text>
+<circle cx="66" cy="179" r="19" fill="#243BC5"/>
+<text x="66" y="186" font-size="19" font-weight="700" fill="#fff" text-anchor="middle">1</text>
+<polyline points="374,250.0 444,250.0" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)"/>
+<rect x="450" y="175" width="310" height="150" rx="14" fill="#243BC5" stroke="#243BC5" stroke-width="2"/>
+<text x="605.0" y="229.86" font-size="23" font-weight="700" fill="#FFFFFF" text-anchor="middle">Play circuit.</text>
+<text x="605.0" y="259.86" font-size="18" font-weight="400" fill="#FFFFFF" text-anchor="middle">Stage 1, free,</text>
+<text x="605.0" y="284.86" font-size="18" font-weight="400" fill="#FFFFFF" text-anchor="middle">no account needed</text>
+<circle cx="456" cy="179" r="19" fill="#243BC5"/>
+<text x="456" y="186" font-size="19" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+<polyline points="764,250.0 834,250.0" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)"/>
+<rect x="840" y="175" width="310" height="150" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="995.0" y="229.86" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">Save progress</text>
+<text x="995.0" y="259.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Sign in with a</text>
+<text x="995.0" y="284.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">6-digit email code</text>
+<circle cx="846" cy="179" r="19" fill="#243BC5"/>
+<text x="846" y="186" font-size="19" font-weight="700" fill="#fff" text-anchor="middle">3</text>
+<polyline points="1154,250.0 1224,250.0" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)"/>
+<rect x="1230" y="175" width="310" height="150" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="1385.0" y="229.86" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">Answer 4 questions</text>
+<text x="1385.0" y="259.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Find your</text>
+<text x="1385.0" y="284.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">starting point</text>
+<circle cx="1236" cy="179" r="19" fill="#243BC5"/>
+<text x="1236" y="186" font-size="19" font-weight="700" fill="#fff" text-anchor="middle">4</text>
+<rect x="60" y="440" width="310" height="150" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="215.0" y="494.86" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">Journey map</text>
+<text x="215.0" y="524.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">See your path, stars</text>
+<text x="215.0" y="549.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">and next stage</text>
+<circle cx="66" cy="444" r="19" fill="#243BC5"/>
+<text x="66" y="451" font-size="19" font-weight="700" fill="#fff" text-anchor="middle">5</text>
+<polyline points="374,515.0 444,515.0" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)"/>
+<rect x="450" y="440" width="310" height="150" rx="14" fill="#243BC5" stroke="#243BC5" stroke-width="2"/>
+<text x="605.0" y="507.36" font-size="23" font-weight="700" fill="#FFFFFF" text-anchor="middle">Play echo.</text>
+<text x="605.0" y="537.36" font-size="18" font-weight="400" fill="#FFFFFF" text-anchor="middle">Stage 2, free</text>
+<circle cx="456" cy="444" r="19" fill="#243BC5"/>
+<text x="456" y="451" font-size="19" font-weight="700" fill="#fff" text-anchor="middle">6</text>
+<polyline points="764,515.0 834,515.0" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)"/>
+<rect x="840" y="440" width="310" height="150" rx="14" fill="#F6E6BC" stroke="#171717" stroke-width="2"/>
+<text x="995.0" y="507.36" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">Unlock Lifetime Pro</text>
+<text x="995.0" y="537.36" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">$29, one payment</text>
+<circle cx="846" cy="444" r="19" fill="#243BC5"/>
+<text x="846" y="451" font-size="19" font-weight="700" fill="#fff" text-anchor="middle">7</text>
+<polyline points="1154,515.0 1224,515.0" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)"/>
+<rect x="1230" y="440" width="310" height="150" rx="14" fill="#FAF7EF" stroke="#171717" stroke-width="2"/>
+<text x="1385.0" y="494.86" font-size="23" font-weight="700" fill="#171717" text-anchor="middle">Stages 3 to 5</text>
+<text x="1385.0" y="524.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Preview only</text>
+<text x="1385.0" y="549.86" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">for now</text>
+<circle cx="1236" cy="444" r="19" fill="#243BC5"/>
+<text x="1236" y="451" font-size="19" font-weight="700" fill="#fff" text-anchor="middle">8</text>
+<polyline points="1385.0,329 1385.0,382 215.0,382 215.0,434" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a0)"/>
+<polyline points="215.0,594 215.0,644" fill="none" stroke="#243BC5" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a1)" marker-start="url(#a1)"/>
+<rect x="60" y="650" width="310" height="64" rx="14" fill="#E0E4F7" stroke="#243BC5" stroke-width="2"/>
+<text x="215.0" y="673.4" font-size="20" font-weight="700" fill="#171717" text-anchor="middle">Stats</text>
+<text x="215.0" y="703.4" font-size="18" font-weight="400" fill="#53534D" text-anchor="middle">Streak, XP and six skills</text>
+<text x="450" y="676" font-size="19" font-weight="400" fill="#53534D" text-anchor="start">Returning users who are signed in open straight on the journey map.</text>
+<text x="450" y="704" font-size="19" font-weight="400" fill="#53534D" text-anchor="start">A stage can be skipped and replayed later.</text>
+</svg>

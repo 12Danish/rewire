@@ -42,7 +42,7 @@ All P0 blockers are tightly scoped and fixable in an estimated **3–5 hours** w
 - `README.md` and `docs/BLUEPRINT.md` describe Reanimated 3, 3 free stages (Stages 1–3) with passage-based MCQ exercises, and Stages 4+ behind the paywall. **Actual implementation:** Expo SDK 58 / Reanimated 4.7.1, 2 free interactive touch games (`circuit.` Stage 1, `echo.` Stage 2), and Stages 3–5 locked behind `$29` Lifetime Pro (with a Confident Noodle 8x demo teaser on Stages 3–5 once unlocked).
 - `apps/api/app/routers/billing.py:259` HTML fallback still says `"Stages 4+ and unlimited daily workouts"` instead of Stages 3+.
 - `apps/api/app/services/progression.py:51,61` retains `"duration_label": "1 min"` on Stages 1–2 even though the mobile UI removed duration badges.
-- Scratch prompt files (`docs/circuit-game`, `docs/prompt-for-initial-scene`) sit directly under `docs/` without `.md` extensions or archival separation.
+- Scratch prompt files (`docs/implementation-plans/prompts/circuit-game.md`, `docs/implementation-plans/prompts/initial-scene.md`) sit directly under `docs/` without `.md` extensions or archival separation.
 
 ---
 

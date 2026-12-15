@@ -5,33 +5,171 @@
 
 <img src="apps/mobile/assets/images/icon.png" alt="Noodle, the rewire. mascot" width="120">
 
-rewire. is a mobile app of short thinking games that help people rely less on AI. Players move along a journey map, earn stars and XP, and can unlock everything with one payment: *"Pay once. Think for life."*
+rewire. is a mobile app of short thinking games that help people rely less on AI. Players follow a journey map, earn stars and XP, and see how six thinking skills change over time. One payment unlocks everything: *"Pay once. Think for life."*
 
-## User journey
+**Contents:** [The app](#the-app) · [System diagrams](#system-diagrams) · [Directory structure](#directory-structure) · [Download and run](#download-and-run) · [Tests](#tests) · [Skill scores](#how-skill-scores-are-calculated) · [Deploy](#deploy-the-api) · [Android APK](#build-the-android-apk) · [Contribute](#contribute) · [Documentation](#documentation)
 
-1. A short intro, then the first game, **circuit.**, with no account needed.
-2. Save your progress by signing in with a 6-digit email code.
-3. Answer a few questions to find your starting point.
-4. Follow the journey map to the second game, **echo.**
-5. Unlock Lifetime Pro for a one-time $29.
+## The app
 
-| Stage | Game | Access | Status |
-|---|---|---|---|
-| 1 | circuit. | Free | Playable |
-| 2 | echo. | Free | Playable |
-| 3 | impulse. | Lifetime Pro | Preview only |
-| 4 | Steelman. | Lifetime Pro | Preview only |
-| 5 | Consequences. | Lifetime Pro | Preview only |
+| Stage | Game | What you do | Access | Status |
+|---|---|---|---|---|
+| 1 | circuit. | Rotate tiles to connect power to the bulb | Free | Playable |
+| 2 | echo. | Watch a path light up, then trace it from memory | Free | Playable |
+| 3 | impulse. | Coming later | Lifetime Pro | Preview only |
+| 4 | Steelman. | Coming later | Lifetime Pro | Preview only |
+| 5 | Consequences. | Coming later | Lifetime Pro | Preview only |
 
-Payments use Stripe **test mode**, so no real money is taken.
+- **Play first:** the first game needs no account. Signing in afterwards uses a 6-digit email code, with no password.
+- **Progress:** stars, XP, daily streaks, achievements and six skill scores.
+- **Lifetime Pro:** one $29 payment through Stripe. It runs in **test mode**, so no real money is taken.
 
-## What's inside
+| Part | Built with |
+|---|---|
+| Mobile app | Expo SDK 58, React Native, TypeScript, Expo Router, Reanimated 4, Zustand |
+| API | FastAPI, async SQLAlchemy, Alembic, Stripe Checkout |
+| Database | PostgreSQL, hosted on Neon |
 
-- `apps/mobile`: Expo SDK 58, React Native, TypeScript, Expo Router, Reanimated 4, Zustand
-- `apps/api`: FastAPI, async SQLAlchemy, PostgreSQL, Alembic, Stripe Checkout
-- `docs`: product plan, design system, game plans and audits
+## System diagrams
+
+Select a diagram to open it full size. Editable SVG copies are in [docs/system-diagrams](docs/system-diagrams/README.md).
+
+### User journey
+
+[![User journey: intro, circuit., sign in, four questions, journey map, echo., Lifetime Pro, stages 3 to 5](docs/system-diagrams/user-journey.png)](docs/system-diagrams/user-journey.png)
+
+### System architecture
 
 Games run on the phone. The API checks the submitted moves and works out the score, so results can't simply be made up.
+
+[![System architecture: mobile app, API, database, Brevo and Stripe](docs/system-diagrams/system-architecture.png)](docs/system-diagrams/system-architecture.png)
+
+### Database
+
+[![Database: users and the tables linked to it](docs/system-diagrams/database.png)](docs/system-diagrams/database.png)
+
+### Saving offline
+
+[![Saving offline: results are stored on the phone, sent to the API and retried later](docs/system-diagrams/offline-saving.png)](docs/system-diagrams/offline-saving.png)
+
+## Directory structure
+
+```text
+rewire/
+├── apps/
+│   ├── mobile/            The phone app
+│   └── api/               The backend
+├── docs/
+│   ├── system-diagrams/       The diagrams above
+│   ├── implementation-plans/  Plans for each feature
+│   ├── audit/                 Security and performance reviews
+│   ├── BLUEPRINT.md           Original product plan
+│   └── BRAND_DESIGN_SYSTEM.md Colours, type and layout rules
+├── scripts/               Helper for exposing a local API to a phone
+├── docker-compose.yml     Local database
+├── AGENTS.md              Rules for AI coding agents
+└── COLLABORATOR.md        How to contribute
+```
+
+**Mobile app**
+
+```text
+apps/mobile/
+├── app/                   Screens; each file is a route
+│   ├── welcome/           Intro and first game, before sign-in
+│   ├── (auth)/            Email and code
+│   ├── (onboarding)/      Opening questions
+│   ├── (main)/            Journey map and stats
+│   ├── exercise/          Plays a stage
+│   └── paywall.tsx        Lifetime Pro
+├── assets/                Images and sounds
+├── src/
+│   ├── api/               Calls to the backend
+│   ├── components/        Shared buttons, text and cards
+│   ├── features/          Intro, journey map and stats
+│   ├── games/             circuit., echo. and shared game code
+│   ├── illustrations/     Noodle and artwork
+│   ├── lib/               Storage, sound and haptics
+│   ├── store/             App state and offline saving
+│   └── theme/             Colours, spacing and type
+├── app.json               App name, icon and Expo settings
+└── eas.json               APK build settings
+```
+
+**API**
+
+```text
+apps/api/
+├── app/
+│   ├── main.py            Starts the API
+│   ├── core/              Settings, database, email and security
+│   ├── models/            Database tables
+│   ├── routers/           auth, onboarding, progress and billing
+│   ├── schemas/           Request and response shapes
+│   └── services/          Game checks, scoring, streaks, achievements
+├── alembic/versions/      Database migrations
+├── tests/
+└── requirements.txt
+```
+
+## Download and run
+
+You need [Git](https://git-scm.com), [Node](https://nodejs.org) 22.13 or later (an LTS version), [Python](https://www.python.org) 3.12, [Docker](https://www.docker.com), and the Expo Go app on your phone.
+
+**1. Download the code**
+
+```bash
+git clone https://github.com/12Danish/rewire.git
+cd rewire
+```
+
+**2. Start the database and API**
+
+```bash
+docker compose up -d postgres
+cd apps/api
+python3.12 -m venv .venv
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env
+alembic upgrade head
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+Open `http://localhost:8000/health`. It should show `"db":"connected"`.
+
+In `apps/api/.env`, add your own `SMTP_*` details to receive sign-in codes, and your Stripe **test** keys to try payments. The first game works without either.
+
+**3. Start the app**, in a second terminal from the `rewire` folder:
+
+```bash
+cd apps/mobile
+npm ci
+cp .env.example .env
+npx expo start
+```
+
+Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` to match where you run the app, then restart Expo:
+
+| Running on | Address |
+|---|---|
+| Web browser or iOS simulator | `http://localhost:8000` |
+| Android emulator | `http://10.0.2.2:8000` |
+| Your phone | `http://<your computer's network address>:8000` |
+
+On a phone, scan the QR code with Expo Go while on the same Wi-Fi. For a browser, press `w`. If the phone can't connect, try `npx expo start --tunnel`; the API address must still be reachable from the phone.
+
+Everything starting with `EXPO_PUBLIC_` is visible in the app, so never put secrets there.
+
+## Tests
+
+With the local database running and migrations applied, from the `rewire` folder:
+
+```bash
+(cd apps/api && source .venv/bin/activate && python -m unittest discover -s tests -t .)
+(cd apps/mobile && npm run typecheck)
+```
+
+API tests refuse to run against a hosted database and never send real email. Set `TEST_DATABASE_URL` to use a different local database.
 
 ## How skill scores are calculated
 
@@ -77,42 +215,6 @@ Good to know:
 
 The weights are our own design choices, not clinically tested. The scores show progress in rewire. and are not an IQ test or medical assessment. The code is in `apps/api/app/services/scoring.py` and `cognitive_catalog.py`.
 
-## Run it locally
-
-You need Node 22 or later, Python 3.12 and Docker.
-
-**API**
-
-```bash
-docker compose up -d postgres
-cd apps/api
-python -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env        # then add your email and Stripe test settings
-alembic upgrade head
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-**Mobile app**, in a second terminal:
-
-```bash
-cd apps/mobile
-npm ci
-cp .env.example .env        # set EXPO_PUBLIC_API_URL
-npx expo start --tunnel     # scan the QR code with Expo Go
-```
-
-On a real phone, `localhost` means the phone itself. Use your computer's network address or the deployed API instead. Everything starting with `EXPO_PUBLIC_` is visible in the app, so never put secrets there.
-
-## Tests
-
-```bash
-cd apps/api && python -m unittest discover -s tests -t .
-cd apps/mobile && npm run typecheck
-```
-
-API tests need the local Postgres above with migrations applied. They refuse to run against a hosted database and never send real email. Set `TEST_DATABASE_URL` to use a different local database.
-
 ## Deploy the API
 
 The API runs on FastAPI Cloud with a Neon Postgres database. From `apps/api`:
@@ -147,8 +249,15 @@ npx eas-cli build -p android --profile preview
 
 Expo builds it in the cloud and gives you a link to install it on your phone. The API address comes from `apps/mobile/eas.json`.
 
+## Contribute
+
+- [COLLABORATOR.md](COLLABORATOR.md): how to set up, make a change and open a pull request
+- [AGENTS.md](AGENTS.md): rules for AI coding agents working in this repository
+
 ## Documentation
 
+- [System diagrams](docs/system-diagrams/README.md)
+- [Implementation plans](docs/implementation-plans/README.md)
 - [Product blueprint](docs/BLUEPRINT.md): the original plan, so some details differ from the app today
 - [Brand and design system](docs/BRAND_DESIGN_SYSTEM.md)
 - [Pre-release audit](docs/audit/PRE_RELEASE_AUDIT.md): the state before the security and performance fixes

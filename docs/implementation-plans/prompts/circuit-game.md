@@ -55,7 +55,7 @@ Read:
 
 Create an implementation plan in:
 
-`docs/CIRCUIT_IMPLEMENTATION_PLAN.md`
+`docs/implementation-plans/CIRCUIT_IMPLEMENTATION_PLAN.md`
 
 Record implementation decisions, affected components, data contracts, testing requirements and architectural trade-offs.
 
@@ -1686,7 +1686,7 @@ After implementation, provide:
 
 Update:
 
-`docs/CIRCUIT_IMPLEMENTATION_PLAN.md`
+`docs/implementation-plans/CIRCUIT_IMPLEMENTATION_PLAN.md`
 
 Also update relevant blueprint, gameplay and API documentation.
 
