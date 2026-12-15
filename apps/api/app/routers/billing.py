@@ -1,6 +1,7 @@
 import asyncio
 import html
 import json
+import re
 import urllib.parse
 
 import stripe
@@ -49,6 +50,14 @@ def _resolve_public_base_url(request: Request) -> str:
     return str(request.base_url).rstrip("/")
 
 
+def _is_own_expo_tunnel(hostname: str | None) -> bool:
+    """Our own Expo Go test address, e.g. c-<owner>-abc123.on.expo.app."""
+    owner = re.escape(settings.expo_owner)
+    return bool(
+        owner and re.fullmatch(rf"c-{owner}-[a-z0-9-]+\.on\.expo\.app", hostname or "")
+    )
+
+
 def safe_return_url(value: str | None) -> str:
     fallback = "rewire://paywall"
     if not value or any(ord(c) < 32 for c in value) or "\\" in value:
@@ -60,7 +69,9 @@ def safe_return_url(value: str | None) -> str:
             return fallback
         if parsed.scheme == "rewire" and ((parsed.netloc == "paywall" and parsed.path in {"", "/"}) or (not parsed.netloc and parsed.path == "/paywall")):
             return value
-        if settings.app_env == "development" and parsed.scheme in {"exp", "exps"} and parsed.hostname:
+        if parsed.scheme in {"exp", "exps"} and parsed.hostname and (
+            settings.app_env == "development" or _is_own_expo_tunnel(parsed.hostname)
+        ):
             return value
         if parsed.scheme in {"http", "https"} and (parsed.scheme, parsed.hostname, parsed.port) == (allowed.scheme, allowed.hostname, allowed.port):
             return value
@@ -251,26 +262,22 @@ async def checkout_return_page(
         except (stripe.StripeError, HTTPException):
             unlocked = False
 
-    # HTTP 302 redirect back to Expo's return_url lets expo-web-browser
-    # (Chrome Custom Tabs / ASWebAuthenticationSession) auto-close seamlessly!
-    if return_url and (
-        return_url.startswith(("exp://", "exps://"))
-        or return_url.startswith("rewire://")
-        or return_url.startswith("http://localhost")
-    ):
-        sep = "&" if "?" in return_url else "?"
-        target = f"{return_url}{sep}checkout={urllib.parse.quote(status, safe='')}"
-        if session_id:
-            target += "&session_id=" + urllib.parse.quote(session_id, safe="")
+    sep = "&" if "?" in return_url else "?"
+    target = f"{return_url}{sep}checkout={status}"
+    if session_id:
+        target += "&session_id=" + urllib.parse.quote(session_id, safe="")
+    if return_url.startswith(("http://", "https://")):
         return RedirectResponse(url=target, status_code=302)
 
+    # The app is reopened from a page rather than a bare redirect: browsers may block
+    # an automatic jump into an app, and the button then still gets people back.
     if status == "success":
         headline = (
             "Lifetime Pro unlocked."
             if unlocked
             else "Payment received. Return to rewire."
         )
-        body = "Switch back to the <strong>rewire.</strong> app now. Stages 3+ and unlimited daily workouts are unlocked for life."
+        body = "Taking you back to <strong>rewire.</strong> If nothing happens, tap the button below. Stages 3+ and unlimited daily workouts are unlocked for life."
         badge_bg = "#287A50"
         badge_text = "PAID · $29 LIFETIME"
     else:
@@ -279,7 +286,7 @@ async def checkout_return_page(
         badge_bg = "#53534D"
         badge_text = "CANCELLED"
 
-    return_script = json.dumps(return_url).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    return_script = json.dumps(target).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     page_html = f"""
     <!doctype html>
     <html>
@@ -295,14 +302,12 @@ async def checkout_return_page(
           </div>
           <h1 style="font-size:26px;margin:0 0 12px 0;line-height:1.2;">{headline}</h1>
           <p style="font-size:16px;line-height:1.5;color:#53534D;margin:0 0 24px 0;">{body}</p>
-          <a id="return-btn" href="{html.escape(return_url, quote=True)}" style="display:block;text-align:center;background:#243BC5;color:#FFFFFF;text-decoration:none;font-weight:700;padding:15px 20px;border-radius:12px;font-size:16px;">
+          <a id="return-btn" href="{html.escape(target, quote=True)}" style="display:block;text-align:center;background:#243BC5;color:#FFFFFF;text-decoration:none;font-weight:700;padding:15px 20px;border-radius:12px;font-size:16px;">
             Return to rewire.
           </a>
         </div>
         <script>
-          setTimeout(function () {{
-            window.location.href = {return_script};
-          }}, 600);
+          window.location.href = {return_script};
         </script>
       </body>
     </html>

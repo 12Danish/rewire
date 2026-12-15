@@ -43,6 +43,10 @@ class DeploymentUnitTests(unittest.TestCase):
         self.assertEqual(safe_return_url("rewire://paywall?x=1"), "rewire://paywall?x=1")
         with patch.object(settings, "app_env", "production"):
             self.assertEqual(safe_return_url("exp://192.168.1.1:8081"), "rewire://paywall")
+            own = "exps://c-12danish-5ppdwn-abc.on.expo.app/--/paywall"
+            self.assertEqual(safe_return_url(own), own)
+            for other in ("exps://c-someone-5ppdwn-abc.on.expo.app/--/paywall", "exps://c-12danish-a.on.expo.app.evil.example/--/paywall"):
+                self.assertEqual(safe_return_url(other), "rewire://paywall")
 
 
 class AuthBillingUnitTests(unittest.IsolatedAsyncioTestCase):
@@ -149,7 +153,16 @@ class AuthBillingUnitTests(unittest.IsolatedAsyncioTestCase):
         response = await self.client.post("/progress/stages/2/complete", json={"skipped": True})
         self.assertEqual(response.status_code, 409)
 
-    async def test_malicious_return_link_uses_safe_app_redirect(self):
-        response = await self.client.get("/billing/checkout-return", params={"status": "cancelled", "return_url": 'javascript:alert(1)'})
-        self.assertEqual(response.status_code, 302)
-        self.assertTrue(response.headers["location"].startswith("rewire://paywall?"))
+    async def test_return_page_reopens_the_app(self):
+        response = await self.client.get("/billing/checkout-return", params={"status": "cancelled", "return_url": "rewire:///paywall"})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('href="rewire:///paywall?checkout=cancelled"', response.text)
+        self.assertIn('window.location.href = "rewire:///paywall?checkout=cancelled"', response.text)
+
+    async def test_malicious_return_link_uses_safe_app_address(self):
+        for value in ("javascript:alert(1)", 'rewire://paywall"><script>alert(1)</script>', "rewire://paywall?x=</script><script>alert(1)</script>"):
+            response = await self.client.get("/billing/checkout-return", params={"status": "cancelled", "return_url": value})
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn("alert(1)</script>", response.text)
+            self.assertNotIn("javascript:", response.text)
+            self.assertIn('href="rewire://paywall?', response.text)

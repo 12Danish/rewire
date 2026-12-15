@@ -1,7 +1,8 @@
+import Constants from 'expo-constants';
 import * as ExpoLinking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
-import React, { useCallback, useEffect, useState } from 'react';
-import { Redirect, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import {
   AppState,
   Linking,
@@ -18,7 +19,13 @@ import {
   confirmCheckoutSessionApi,
   createCheckoutSessionApi,
 } from '@/api/client';
-import { AppText, Button, Surface, Wordmark } from '@/components';
+import {
+  AppText,
+  Button,
+  LoadingOverlay,
+  Surface,
+  Wordmark,
+} from '@/components';
 import { NoodleBadge } from '@/illustrations';
 import { useAuthStore } from '@/store/authStore';
 import { useProgressStore } from '@/store/progressStore';
@@ -30,8 +37,23 @@ const BENEFITS = [
   'One-time payment, zero subscriptions or recurring charges',
 ];
 
+/** Where Stripe's return page sends people: back into Expo Go while testing, else the app. */
+function getCheckoutReturnUrl(): string {
+  const host = Constants.expoConfig?.hostUri;
+  if (__DEV__ && Platform.OS !== 'web' && host) {
+    // Tunnels are HTTPS, which Expo Go opens with exps://
+    const scheme = host.includes('.on.expo.app') ? 'exps' : 'exp';
+    return `${scheme}://${host.replace(/\/.*$/, '')}/--/paywall`;
+  }
+  return ExpoLinking.createURL('/paywall');
+}
+
 export default function PaywallScreen() {
   const router = useRouter();
+  const { session_id: returnedSessionId, checkout } = useLocalSearchParams<{
+    session_id?: string;
+    checkout?: string;
+  }>();
   const token = useAuthStore((s) => s.token);
   const user = useAuthStore((s) => s.user);
   const markLifetimePro = useAuthStore((s) => s.markLifetimePro);
@@ -43,23 +65,22 @@ export default function PaywallScreen() {
   const [pendingSessionId, setPendingSessionId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [verifying, setVerifying] = useState(false);
-  const [unlocked, setUnlocked] = useState(
-    Boolean(user?.is_lifetime_pro || timeline?.is_lifetime_pro)
-  );
+  const unlocked = Boolean(user?.is_lifetime_pro || timeline?.is_lifetime_pro);
+  const verifyInFlightRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   const verifyPendingSession = useCallback(
     async (sessionId: string) => {
-      if (!token) return;
+      if (!token || verifyInFlightRef.current) return;
+      verifyInFlightRef.current = true;
       setVerifying(true);
       setError(null);
       try {
         const res = await confirmCheckoutSessionApi(token, sessionId);
         if (res.is_lifetime_pro) {
           markLifetimePro();
-          await loadTimeline();
-          setUnlocked(true);
           setPendingSessionId(null);
+          void loadTimeline();
         } else {
           setError(
             'Payment not confirmed yet. Complete checkout in Stripe, then tap verify.'
@@ -70,6 +91,7 @@ export default function PaywallScreen() {
           err instanceof Error ? err.message : 'Could not verify payment'
         );
       } finally {
+        verifyInFlightRef.current = false;
         setVerifying(false);
       }
     },
@@ -89,6 +111,13 @@ export default function PaywallScreen() {
     return () => sub.remove();
   }, [pendingSessionId, unlocked, verifyPendingSession]);
 
+  // Android may have restarted the app while Stripe was open: the return link still
+  // carries the session, so finish the unlock from that
+  useEffect(() => {
+    if (checkout !== 'success' || !returnedSessionId || unlocked) return;
+    void verifyPendingSession(returnedSessionId);
+  }, [checkout, returnedSessionId, unlocked, verifyPendingSession]);
+
   if (!user || !token) {
     return <Redirect href="/" />;
   }
@@ -100,7 +129,7 @@ export default function PaywallScreen() {
     setLoading(true);
     setError(null);
     try {
-      const returnUrl = ExpoLinking.createURL('/paywall');
+      const returnUrl = getCheckoutReturnUrl();
       const session = await createCheckoutSessionApi(token, returnUrl);
       setPendingSessionId(session.session_id);
 
@@ -320,6 +349,7 @@ export default function PaywallScreen() {
           </View>
         </View>
       </ScrollView>
+      {verifying ? <LoadingOverlay label="Confirming your payment..." /> : null}
     </SafeAreaView>
   );
 }

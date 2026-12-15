@@ -48,6 +48,9 @@ class Settings(BaseSettings):
                 raise ValueError("Explicit CORS_ORIGINS are required outside development")
         return self
 
+    # Expo account whose Expo Go tunnels may receive checkout returns (see app.json)
+    expo_owner: str = "12danish"
+
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
     stripe_lifetime_price_cents: int = 2900

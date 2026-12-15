@@ -4,7 +4,13 @@ import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CompleteStageResponse } from '@/api/client';
-import { AppText, Button, Surface, Wordmark } from '@/components';
+import {
+  AppText,
+  Button,
+  LoadingOverlay,
+  Surface,
+  Wordmark,
+} from '@/components';
 import { getStars } from '@/features/journey/stageMeta';
 import {
   CircuitCompletionResult,
@@ -45,6 +51,9 @@ export default function ExercisePlayerScreen() {
 
   const [retryKey, setRetryKey] = useState(0);
   const [skipping, setSkipping] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [unsavedCircuit, setUnsavedCircuit] =
+    useState<CircuitCompletionResult | null>(null);
   const [circuitSummary, setCircuitSummary] = useState<{
     sessionId: string;
     moveCount: number;
@@ -96,6 +105,8 @@ export default function ExercisePlayerScreen() {
       moveCount: circuitRes.moveCount,
       elapsedMs: circuitRes.elapsedMs,
     });
+    setUnsavedCircuit(null);
+    setSaving(true);
     try {
       const completion = await completeStage(
         1,
@@ -112,7 +123,10 @@ export default function ExercisePlayerScreen() {
       );
       setResult(completion);
     } catch {
-      // error stored in progressStore
+      // error stored in progressStore; offer a retry instead of a frozen board
+      setUnsavedCircuit(circuitRes);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -125,6 +139,7 @@ export default function ExercisePlayerScreen() {
       recallAccuracyPct: echoRes.outcome.recallAccuracyPct,
       isProvisional: false,
     });
+    setSaving(true);
     try {
       const completion = await completeStage(
         2,
@@ -170,6 +185,8 @@ export default function ExercisePlayerScreen() {
         mental_power_gain_pct: timeline?.mental_power_gain_pct ?? 8,
         should_show_paywall: !isPro,
       });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -345,29 +362,55 @@ export default function ExercisePlayerScreen() {
     );
   }
 
-  if (stageNumber === 1) {
-    return (
-      <CircuitGameScreen
-        key={`stage1-${retryKey}`}
-        onExit={() => router.replace('/(main)/home')}
-        onSkip={handleSkipStage}
-        onComplete={handleCircuitComplete}
-        submitting={loading || skipping}
-        error={error}
-      />
-    );
-  }
-
   return (
-    <EchoGameScreen
-      key={`stage2-${retryKey}`}
-      challengeIndex={retryKey}
-      onExit={() => router.replace('/(main)/home')}
-      onSkip={handleSkipStage}
-      onComplete={handleEchoComplete}
-      submitting={loading || skipping}
-      error={error}
-    />
+    <View style={styles.safeArea}>
+      {stageNumber === 1 ? (
+        <CircuitGameScreen
+          key={`stage1-${retryKey}`}
+          onExit={() => router.replace('/(main)/home')}
+          onSkip={handleSkipStage}
+          onComplete={handleCircuitComplete}
+          submitting={loading || skipping}
+          error={unsavedCircuit ? null : error}
+        />
+      ) : (
+        <EchoGameScreen
+          key={`stage2-${retryKey}`}
+          challengeIndex={retryKey}
+          onExit={() => router.replace('/(main)/home')}
+          onSkip={handleSkipStage}
+          onComplete={handleEchoComplete}
+          submitting={loading || skipping}
+          error={error}
+        />
+      )}
+
+      {saving || skipping ? (
+        <LoadingOverlay
+          label={skipping ? 'Skipping this stage...' : 'Getting your results...'}
+        />
+      ) : unsavedCircuit ? (
+        <View style={styles.retryOverlay}>
+          <Surface tone="surface" style={styles.retryCard}>
+            <AppText variant="cardHeading">
+              We couldn’t save your result
+            </AppText>
+            <AppText variant="supporting" tone="secondary">
+              {error ?? 'Check your internet and try again.'}
+            </AppText>
+            <Button
+              label="Try again"
+              onPress={() => void handleCircuitComplete(unsavedCircuit)}
+            />
+            <Button
+              label="Back to my path"
+              variant="secondary"
+              onPress={() => router.replace('/(main)/home')}
+            />
+          </Surface>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -375,6 +418,23 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background.primary,
+  },
+  retryOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xl,
+    backgroundColor: 'rgba(245, 240, 230, 0.94)',
+  },
+  retryCard: {
+    width: '100%',
+    maxWidth: 400,
+    gap: spacing.md,
   },
   teaserScroll: {
     flexGrow: 1,

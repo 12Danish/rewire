@@ -262,23 +262,29 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
         clarityPoints: result.total_clarity_points,
         streakDays: result.streak_days,
       });
-      const [timeline, stats] = await Promise.all([
+      set({ lastCompletion: result, pendingCelebration: null, loading: false });
+
+      // Show the result now; the map and stats catch up in the background. The map
+      // celebration waits for the new timeline so it plays on the updated path.
+      void Promise.allSettled([
         fetchTimelineApi(token),
         fetchStatsApi(token),
-      ]);
-      set({
-        lastCompletion: result,
-        pendingCelebration:
-          result.earned_stars > 0
-            ? {
-                stageNumber: result.stage_number,
-                score: result.score,
-                pointsEarned: result.points_earned,
-              }
-            : null,
-        timeline,
-        stats,
-        loading: false,
+      ]).then(([timeline, stats]) => {
+        if (useAuthStore.getState().token !== token) return;
+        if (stats.status === 'fulfilled') set({ stats: stats.value });
+        if (timeline.status === 'fulfilled') {
+          set({
+            timeline: timeline.value,
+            pendingCelebration:
+              result.earned_stars > 0
+                ? {
+                    stageNumber: result.stage_number,
+                    score: result.score,
+                    pointsEarned: result.points_earned,
+                  }
+                : null,
+          });
+        }
       });
       return result;
     } catch (err) {
