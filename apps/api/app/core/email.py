@@ -1,6 +1,7 @@
 import asyncio
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from email.utils import parseaddr
 import logging
 import smtplib
 
@@ -65,7 +66,9 @@ def _send_via_smtp_sync(to_email: str, code: str) -> None:
         if settings.smtp_use_tls:
             server.starttls()
         server.login(smtp_user, smtp_password)
-        server.sendmail(smtp_user, [to_email], msg.as_string())
+        # With relays such as Brevo the login is not the sender's address
+        sender = parseaddr(from_addr)[1] or smtp_user
+        server.sendmail(sender, [to_email], msg.as_string())
 
 
 async def send_magic_code_email(to_email: str, code: str) -> bool:
