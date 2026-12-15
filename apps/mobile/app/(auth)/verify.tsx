@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Redirect, useRouter } from 'expo-router';
 import {
   KeyboardAvoidingView,
@@ -14,6 +14,8 @@ import { AppText, Button, Input, Wordmark } from '@/components';
 import { useAuthStore } from '@/store/authStore';
 import { colors, layout, spacing } from '@/theme';
 
+const RESEND_COOLDOWN_SECONDS = 30;
+
 export default function VerifyCodeScreen() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
@@ -27,6 +29,15 @@ export default function VerifyCodeScreen() {
   const [code, setCode] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   const [resentNote, setResentNote] = useState(false);
+  const [cooldownSeconds, setCooldownSeconds] = useState(RESEND_COOLDOWN_SECONDS);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = setTimeout(() => {
+      setCooldownSeconds((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [cooldownSeconds]);
 
   if (user) {
     return (
@@ -68,11 +79,13 @@ export default function VerifyCodeScreen() {
   };
 
   const handleResend = async () => {
+    if (cooldownSeconds > 0 || loading) return;
     setResentNote(false);
     clearError();
     try {
       await resendCode();
       setResentNote(true);
+      setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
     } catch {
       // error captured in store
     }
@@ -147,12 +160,32 @@ export default function VerifyCodeScreen() {
               loading={loading}
               disabled={code.length !== 6}
             />
-            <Button
-              label="Resend code"
-              variant="ghost"
-              onPress={handleResend}
-              disabled={loading}
-            />
+            <View style={styles.resendBox}>
+              <AppText variant="caption" tone="muted" style={styles.resendHelp}>
+                Didn't receive it? Check your spam folder.
+              </AppText>
+              {cooldownSeconds > 0 ? (
+                <AppText
+                  variant="caption"
+                  tone="secondary"
+                  style={styles.cooldownText}
+                >
+                  Resend code in {cooldownSeconds}s
+                </AppText>
+              ) : (
+                <Pressable
+                  onPress={handleResend}
+                  disabled={loading}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="Resend verification code"
+                >
+                  <AppText variant="button" tone="cobalt">
+                    Resend code
+                  </AppText>
+                </Pressable>
+              )}
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -194,7 +227,19 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   footer: {
-    gap: spacing.sm,
+    gap: spacing.md,
     paddingTop: spacing.xs,
+  },
+  resendBox: {
+    alignItems: 'center',
+    gap: 4,
+    paddingTop: 2,
+  },
+  resendHelp: {
+    textAlign: 'center',
+  },
+  cooldownText: {
+    fontVariant: ['tabular-nums'],
+    fontWeight: '600',
   },
 });
